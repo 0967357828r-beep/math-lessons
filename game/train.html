@@ -75,9 +75,9 @@
 </main>
 
 <div class="toast" id="toast"></div>
-<script src="train_bank.js?v=20261129b"></script>
+<script src="train_bank.js?v=20261129c"></script>
 <script src="train_bank_brackets.js?v=20261127e"></script>
-<script src="game.js?v=20261129c"></script>
+<script src="game.js?v=20261129g"></script>
 <script>
 (function () {
   Game.renderSidebar("train");
@@ -111,7 +111,7 @@
   var paying = false;   /* чи цей раунд ще платить 💎 (ліміт 3 раунди на добу) */
 
   function rewardOf(cur) {
-    return paying ? 1 : 0;   /* 1 💎 за правильну, і лише перші 3 раунди на добу */
+    return 3;   /* 3 💎 за кожну правильну відповідь — Пан Роман, 29.11.2026 */
   }
 
   function loadRetry() {
@@ -477,9 +477,8 @@
       Game.addGems(gemGain); gemsEarned += gemGain;
       if (fb) {
         fb.className = "feedback ok";
-        fb.innerHTML = "Правильно! +" + gained + " XP" +
-          (gemGain ? ' · +' + gemGain + ' <img src="art/icon_gem.webp?v=20261125k" class="ico sm" alt="">'
-                   : ' · 💎 на сьогодні закінчились — далі лише XP');
+        fb.innerHTML = "Правильно! +" + gained + " XP · +" + gemGain +
+          ' <img src="art/icon_gem.webp?v=20261125k" class="ico sm" alt="">';
       }
       var box = document.getElementById("answer");
       if (box) { box.className = "answer ok"; }
@@ -551,13 +550,12 @@
       host.innerHTML = '<div class="train-card result">' +
         '<div class="big">' + emoji + '</div>' +
         '<h2>' + correct + ' з ' + asked + '</h2>' +
-        '<div class="muted" style="font-weight:800;margin-bottom:6px">Зароблено ' + xp + ' XP і ' + gemsEarned + ' 💎 · +1 ❤️' +
-        (pf && pf.left ? ' · платних раундів лишилось: ' + pf.left : ' · 💎 на сьогодні вже немає — далі XP і серця') + '</div>' +
+        '<div class="muted" style="font-weight:800;margin-bottom:6px">Зароблено ' + xp + ' XP і ' + gemsEarned + ' 💎 · +1 ❤️</div>' +
         '<div style="font-weight:900;color:#ff9600;margin-bottom:16px">⏳ Цей розділ — через ' +
         (mm > 0 ? mm + ' хв ' : '') + (ss < 10 ? '0' : '') + ss + ' с</div>' +
         (nx ? '<button class="btn" id="nextMode">Далі: ' + nx.label + '</button> ' : '') +
         '<a class="btn ghost" href="index.html" style="margin-left:8px">До карти</a>' +
-        '<div class="hint">Кожен розділ тренування — раз на 10 хвилин. Лише 3 раунди на добу платять 💎; решта повертають ❤️ та XP. За задачі — на карті навчання.</div></div>';
+        '<div class="hint">Кожен розділ тренування — раз на 10 хвилин. Кожна правильна відповідь: +3 XP і +3 💎. За задачі — на карті навчання.</div></div>';
       var b = document.getElementById("nextMode");
       if (b) {
         b.addEventListener("click", function () {
