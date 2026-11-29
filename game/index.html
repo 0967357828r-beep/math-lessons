@@ -121,7 +121,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261127f"></script>
 <script src="avatars.js?v=20261125k"></script>
-<script src="game.js?v=20261129a"></script>
+<script src="game.js?v=20261129b"></script>
 <script>
 (function () {
   var p = Game.load();
@@ -354,7 +354,7 @@
     if (banner) {
       if (!rec.done && task) {
         banner.innerHTML = '<span><img src="art/icon_star.webp?v=20261125k" class="ico sm" alt=""> <b>Задача дня:</b> ' + Game.esc(task.title) + '</span>' +
-          '<a class="db-go" href="level.html?id=' + encodeURIComponent(rec.id) + '">Грати · +5 💎</a>';
+          '<a class="db-go" href="level.html?id=' + encodeURIComponent(rec.id) + '">Грати · +' + Game.TASK_OF_DAY_GEMS + ' 💎</a>';
         banner.style.display = "flex";
       } else {
         banner.style.display = "none";
@@ -369,9 +369,9 @@
         (chest.available ? '<button class="qbtn" id="dailyChest">Відкрити</button>'
                          : '<span class="qr muted">✓</span>') + '</div>' +
         '<div class="quest"><div class="qi"><img src="art/icon_star.webp?v=20261125k" class="ico" alt=""></div><div class="qm">' +
-        '<div class="qt">Задача дня</div><div class="muted" style="font-size:11px;font-weight:700">' +
-        (rec.done ? "Виконано! +5 💎" : (task ? Game.esc(task.title) : "")) + '</div></div>' +
-        (rec.done ? '<span class="qr muted">✓</span>' : '<span class="qr">+5 💎</span>') + '</div>';
+        '<div class="qt">Задача дня 🔥</div><div class="muted" style="font-size:11px;font-weight:700">' +
+        (rec.done ? "Виконано! +" + Game.TASK_OF_DAY_GEMS + " 💎" : (task ? Game.esc(task.title) : "")) + '</div></div>' +
+        (rec.done ? '<span class="qr muted">✓</span>' : '<span class="qr">+' + Game.TASK_OF_DAY_GEMS + ' 💎</span>') + '</div>';
       var b = document.getElementById("dailyChest");
       if (b) {
         b.addEventListener("click", function () {
@@ -443,11 +443,20 @@
           var node = document.createElement(done || open ? "a" : "div");
           node.className = "lvl " + (done ? "done" : open ? "open" : "locked") + (perfect ? " perfect" : "") + (repeated ? " repeat" : "");
           if (done || open) { node.href = "level.html?id=" + encodeURIComponent(id); }
+          /* видима нагорода ПОПЕРЕДУ: дитина бачить, за що вона клікає */
+          var tod = Game.taskOfDay(p);
+          var bits = [];
+          if (repeated) { bits.push("на завтра"); }
+          if (tod.id === id && !tod.done) { bits.push("🔥 +" + Game.TASK_OF_DAY_GEMS + " 💎"); }
+          if (!done) {
+            bits.push("📦 +" + Game.taskReward(id, { first: true, repeat: repeated }).gems + " 💎");
+            if (li === sec.ids.length - 1) { bits.push("🏆 +" + Game.cupReward(sec.ids.length)); }
+          }
           node.innerHTML = '<div class="dot">' +
             (done ? (perfect ? '<img src="art/icon_gem.webp?v=20261125k" class="ico" alt="">' : '<img src="art/icon_check.webp?v=20261125k" class="ico" alt="">')
                   : open ? "▶️" : '<img src="art/icon_lock.webp?v=20261125k" class="ico" alt="">') + '</div>' +
             '<div class="cap">' + (repeated ? "🔁 " : "") + Game.esc(task.title) + '</div>' +
-            '<div class="st">' + (repeated ? "на завтра" : "") + '</div>';
+            '<div class="st">' + bits.join(" · ") + '</div>';
           step.appendChild(node);
         }
 
@@ -556,6 +565,8 @@
 .shelf-head { display:flex; align-items:center; justify-content:space-between; color:#fff2e0;
               font-weight:900; font-size:13px; letter-spacing:.4px; margin-bottom:6px; }
 .shelf-head b { color:#ffd166; font-size:14px; }
+.shelf-album { color:#cbb898; font-weight:800; font-size:12px; padding:2px 2px 6px; }
+.shelf-album b { color:#ffd166; }
 .shelf-row { display:flex; align-items:flex-end; gap:0; flex-wrap:nowrap; overflow:hidden;
              padding:12px 14px 0; border-radius:8px 8px 3px 3px;
              background:linear-gradient(180deg,#8a5a33,#6b4423 70%,#5a381c);
@@ -610,7 +621,10 @@
   var card = document.createElement("div");
   card.className = "shelf-card";
   var MAXSHOW = 40;
+  var alb = Game.albumStats(p);
   var html = '<div class="shelf-head"><span>🏆 Кубки пройдених задач</span><b>' + done.length + " / " + Game.SEQ.length + "</b></div>";
+  html += '<div class="shelf-album">🎏 Альбом карток: <b>' + alb.total + "</b> · 🥇 золотих " + alb.gold +
+          (alb.silver ? " · 🥈 срібних " + alb.silver : "") + (alb.bronze ? " · 🥉 " + alb.bronze : "") + "</div>";
   if (!done.length) {
     html += '<div class="shelf-empty">Поличка чекає перший кубок — пройди будь-який урок!</div>';
   } else {

@@ -5,6 +5,14 @@
   var KEY = "mathgame_v1";
   var MAX_LIVES = 10;
   var HEAL_COST = 67;         // повне відновлення сердець на карті
+  var LIFE_REGEN_MS = 30 * 60 * 1000;   /* +1 серце за 30 хв пасивно */
+  var LIFE_DAY_MIN = 5;                 /* новий день піднімає щонайменше до 5 ❤️ (не до 10) */
+  var PRACTICE_PAID_ROUNDS = 3;         /* лише перші 3 раунди тренування на добу платять 💎 */
+  /* складність розділу: 1 — проста, 2 — кілька дій, 3 — складена / дужки */
+  var DIFF = { review: 1, add: 1, mul: 1, share: 1, money: 1, units: 1,
+               time: 2, logic: 2, multi: 2, mul2: 2, add2: 2,
+               compound: 3, big3: 3, big4: 3, swamp: 3, brackets: 3 };
+  var GEM_TIER = [0, 6, 9, 12];         /* 💎 за першу спробу без купівлі підказки */
   var SHOP = [
     { id: "leaf", icon: "art/icon_leaf.webp?v=20261120b", avatar: "art/avatar_leaf.webp?v=20261120b", name: "Листок", cost: 10 },
     { id: "mushroom", icon: "art/shop_mushroom.webp?v=20261120b", avatar: "art/avatar_mushroom.webp?v=20261120b", name: "Мухомор", cost: 15 },
@@ -203,6 +211,9 @@
     p.practice.correct = p.practice.correct || 0;
     p.practice.wrong = p.practice.wrong || 0;
     p.practice.byMode = p.practice.byMode || {};
+    p.album = p.album || {};
+    p.practicePaid = p.practicePaid || { date: todayStr(), n: 0 };
+    if (p.practicePaid.date !== todayStr()) { p.practicePaid = { date: todayStr(), n: 0 }; }
     p.combo = p.combo || 0;
     p.demotedFor = p.demotedFor || null;
     p.trainAt = p.trainAt || {};
@@ -234,7 +245,18 @@
       if (typeof l.gems !== "number") { l.gems = l.stars || 0; }
       delete l.stars;
     });
-    if (p.livesDate !== todayStr()) { p.lives = MAX_LIVES; p.livesDate = todayStr(); }
+    /* серця: пасивне відновлення +1 за 30 хв; новий день піднімає щонайменше до 5,
+       а не до 10 — інакше ❤️ нічого не вартують і тренування не має сенсу */
+    if (typeof p.livesTs !== "number") { p.livesTs = Date.now(); }
+    if (p.lives >= MAX_LIVES) { p.livesTs = Date.now(); }
+    else {
+      var lr = Math.floor((Date.now() - p.livesTs) / LIFE_REGEN_MS);
+      if (lr > 0) { p.lives = Math.min(MAX_LIVES, p.lives + lr); p.livesTs += lr * LIFE_REGEN_MS; }
+    }
+    if (p.livesDate !== todayStr()) {
+      p.livesDate = todayStr();
+      if (p.lives < LIFE_DAY_MIN) { p.lives = LIFE_DAY_MIN; p.livesTs = Date.now(); }
+    }
     if (p.weekStart !== mondayStr()) { p.weekXp = 0; p.weekStart = mondayStr(); }
     var t = todayStr();
     if (!p.stats.days[t]) { p.stats.days[t] = { lessons: 0, perfect: 0, sec: 0, xp: 0 }; }
@@ -299,20 +321,76 @@
     return { done: done, total: s.ids.length, pct: s.ids.length ? done / s.ids.length : 0 };
   }
 
-  /* ---------- нагорода за урок (кристалів мало!) ---------- */
-  function awardLesson(id, perfect, seconds) {
+  /* ---------- нагорода за ОДНУ задачу (урок = одна задача) ----------
+     платимо за якість першої спроби, а не за кількість кліків */
+  function tierOf(id) {
+    var pos = positionOf(id);
+    if (!pos) { return 1; }
+    return DIFF[SECTIONS[pos.section].id] || 1;
+  }
+  function taskReward(id, opts) {
+    opts = opts || {};
+    var tier = tierOf(id);
+    var base = GEM_TIER[tier] || 6;
+    var al = load().album || {};
+    var gems, card;
+    if (opts.repeat) {
+      /* повторна задача зі «Слабких місць» платиться, але двічі ту саму не зіграти */
+      gems = al[id] === "gold" ? 2 : 8;
+      card = opts.first ? "gold" : "bronze";
+    } else if (opts.assist) { gems = Math.round(base * 0.3); card = "bronze"; }
+    else if (opts.first) { gems = base; card = "gold"; }
+    else { gems = Math.round(base * 0.5); card = "silver"; }
+    return { gems: gems, xp: opts.first ? 2 : 1, card: card, tier: tier };
+  }
+  /* картка-жабка в Альбом: найкраща зібрана ранність лишається */
+  var CARD_RANK = { gold: 3, silver: 2, bronze: 1 };
+  function addCard(id, card) {
+    var p = load();
+    var cur = p.album[id] || null;
+    if (!cur || (CARD_RANK[cur] || 0) < (CARD_RANK[card] || 0)) { p.album[id] = card; }
+    save(p);
+    return { isNew: !cur, card: p.album[id] };
+  }
+  function albumStats(p) {
+    var g = 0, s = 0, b = 0;
+    var a = (p && p.album) || {};
+    Object.keys(a).forEach(function (k) {
+      if (a[k] === "gold") { g++; } else if (a[k] === "silver") { s++; } else { b++; }
+    });
+    return { total: g + s + b, gold: g, silver: s, bronze: b };
+  }
+  /* кубок розділу платиться за розміром розділу */
+  function cupReward(size) { return 6 + Math.round(size / 3); }
+  /* серія без помилок: виплата на порогах 3 / 5 / 8, далі кожні 12 */
+  function comboBonusOf(combo) {
+    if (combo === 3) { return 5; }
+    if (combo === 5) { return 12; }
+    if (combo === 8) { return 20; }
+    if (combo >= 12 && combo % 12 === 0) { return 25; }
+    return 0;
+  }
+
+  /* ---------- нагорода за урок ---------- */
+  function awardLesson(id, perfect, seconds, opts) {
+    opts = opts || {};
     var p = load();
     var prev = p.levels[id] || { done: false, gems: 0 };
     var first = !prev.done;
-    var gems = 0;
-    if (perfect && !prev.gems) { gems = 2; }          // 2 кристали за урок без помилок
+    var wasRepeat = !!p.repeat[id];
+    var rw = opts.reward || taskReward(id, { first: perfect, assist: !!opts.assist, repeat: wasRepeat });
+    var gems = 0;                    /* 💎 за саму задачу додає winMain у level.html */
     p.levels[id] = { done: true, gems: Math.max(prev.gems || 0, perfect ? 2 : 0) };
     delete p.repeat[id];                              // урок пройдено — знімаємо мітку «повторити»
+    var curCard = p.album[id] || null;
+    if (!curCard || (CARD_RANK[curCard] || 0) < (CARD_RANK[rw.card] || 0)) { p.album[id] = rw.card; }
+    var card = { isNew: !curCard, card: p.album[id] };
     var combo = perfect ? ((p.combo || 0) + 1) : 0;
     p.combo = combo;
     p.bestCombo = Math.max(p.bestCombo || 0, combo);
-    var comboBonus = 0;   // бонус комбо вимкнено (29.11.2026): урок дає рівно 1 XP
-    var xp = 1 * boostMul(p);   // 1 XP за вірну відповідь в уроці; зілля подвоєння ×2 → 2 XP
+    var comboBonus = comboBonusOf(combo);
+    if (comboBonus) { gems += comboBonus; }
+    var xp = rw.xp * boostMul(p);   // перша спроба = 2 XP; зілля подвоєння ×2
     p.xp += xp;
     p.weekXp += xp;
     var t = todayStr();
@@ -336,9 +414,9 @@
       var prog = sectionProgress(p, s);
       if (prog.done === prog.total && !p.stats.sectionsDone[s.id]) {
         p.stats.sectionsDone[s.id] = true;
-        p.gems += 15;
-        gems += 15;
-        trophy = { title: s.title, emoji: s.emoji, reward: 15 };
+        var cup = cupReward(s.ids.length);
+        gems += cup;
+        trophy = { title: s.title, emoji: s.emoji, reward: cup };
       }
     }
     p.gems += gems;
@@ -347,7 +425,8 @@
       p.last = t;
     }
     save(p);
-    return { gems: gems, xp: xp, first: first, trophy: trophy, combo: combo, comboBonus: comboBonus };
+    return { gems: gems, xp: xp, first: first, trophy: trophy, combo: combo,
+             comboBonus: comboBonus, card: card, reward: rw };
   }
 
   /* ---------- щоденні бонуси ---------- */
@@ -367,11 +446,12 @@
     }
     return rec;
   }
+  var TASK_OF_DAY_GEMS = 20;   /* щоденний якір: відкрити додат заради ОДНІЕЇ задачі */
   function claimTaskOfDay(id) {
     var p = load();
     var rec = taskOfDay(p);
     var gain = 0;
-    if (rec.id === id && !rec.done) { rec.done = true; p.gems += 5; gain = 5; }
+    if (rec.id === id && !rec.done) { rec.done = true; p.gems += TASK_OF_DAY_GEMS; gain = TASK_OF_DAY_GEMS; }
     save(p);
     return gain;
   }
@@ -563,6 +643,7 @@
     out.gems = Math.round(num(raw.gems, 0, 0, 100000));
     out.lives = Math.round(num(raw.lives, MAX_LIVES, 0, MAX_LIVES));
     out.livesDate = date(raw.livesDate, t);
+    out.livesTs = Math.max(0, Math.min(Number(raw.livesTs) || Date.now(), Date.now()));
     out.weekStart = date(raw.weekStart, mondayStr());
     out.combo = Math.round(num(raw.combo, 0, 0, 3650));
     out.bestCombo = Math.round(num(raw.bestCombo, 0, 0, 3650));
@@ -623,6 +704,14 @@
                      wrong: Math.round(num(pr.wrong, 0, 0, 1e6)), byMode: {} };
     var bm = (pr.byMode && typeof pr.byMode === "object") ? pr.byMode : {};
     MODES_OK.forEach(function (k) { if (bm[k]) { out.practice.byMode[k] = Math.round(num(bm[k], 0, 0, 1e6)); } });
+    /* Альбом карток і лічильник платних раундів — без них бекап губить збірку */
+    out.album = {};
+    var ab = (raw.album && typeof raw.album === "object") ? raw.album : {};
+    Object.keys(ab).forEach(function (k) {
+      if (/^[a-z0-9_]{1,60}$/i.test(k) && ["gold", "silver", "bronze"].indexOf(ab[k]) > -1) { out.album[k] = ab[k]; }
+    });
+    var pp = (raw.practicePaid && typeof raw.practicePaid === "object") ? raw.practicePaid : {};
+    out.practicePaid = { date: date(pp.date, t), n: Math.round(num(pp.n, 0, 0, 99)) };
     out.repeat = {};
     var rp = (raw.repeat && typeof raw.repeat === "object") ? raw.repeat : {};
     Object.keys(rp).forEach(function (k) { if (/^[a-z0-9_]{1,60}$/i.test(k)) { out.repeat[k] = date(rp[k], t); } });
@@ -660,10 +749,27 @@
     save(p);
   }
 
-  function finishPracticeRound(stats) {
+  /* чи цей раунд тренування ще платить 💎 (ліміт на добу) */
+  function roundPays() {
+    var p = load();
+    if (p.practicePaid.date !== todayStr()) { p.practicePaid = { date: todayStr(), n: 0 }; }
+    return (p.practicePaid.n || 0) < PRACTICE_PAID_ROUNDS;
+  }
+  function practicePaidLeft() {
+    var p = load();
+    if (p.practicePaid.date !== todayStr()) { return PRACTICE_PAID_ROUNDS; }
+    return Math.max(0, PRACTICE_PAID_ROUNDS - (p.practicePaid.n || 0));
+  }
+  /* тренування повертає серця: воно обслуга уроків, а не конкуренція з ними */
+  function finishPracticeRound(paying) {
     var p = load();
     p.practice.rounds += 1;
+    if (p.lives < MAX_LIVES) { p.lives = Math.min(MAX_LIVES, p.lives + 1); }
+    if (paying && (p.practicePaid.n || 0) < PRACTICE_PAID_ROUNDS) {
+      p.practicePaid.n = (p.practicePaid.n || 0) + 1;
+    }
     save(p);
+    return { paid: !!paying, lives: p.lives, left: practicePaidLeft() };
   }
 
   function loseLife() {
@@ -876,7 +982,11 @@
     todayStr: todayStr, mondayStr: mondayStr, load: load, save: save,
     isDone: isDone, isPerfect: isPerfect, gemsOf: gemsOf, sectionProgress: sectionProgress,
     awardLesson: awardLesson, awardPractice: awardPractice, addGems: addGems,
+    taskReward: taskReward, tierOf: tierOf, addCard: addCard, albumStats: albumStats,
+    cupReward: cupReward, GEM_TIER: GEM_TIER, DIFF: DIFF,
     finishPracticeRound: finishPracticeRound, loseLife: loseLife,
+    roundPays: roundPays, practicePaidLeft: practicePaidLeft, PRACTICE_PAID_ROUNDS: PRACTICE_PAID_ROUNDS,
+    TASK_OF_DAY_GEMS: TASK_OF_DAY_GEMS,
     trainReady: trainReady, trainLeft: trainLeft, trainMark: trainMark,
     BOOST_MS: BOOST_MS, boostLeft: boostLeft, boostMul: boostMul, addBoost: addBoost,
     quests: quests, claimQuest: claimQuest, leagueOf: leagueOf, weekLeaderboard: weekLeaderboard,

@@ -6,6 +6,18 @@
 <title>Урок — Тімолінго</title>
 <link rel="stylesheet" href="game.css?v=20261125k">
 <style>
+  /* картка-нагорода летить у Альбом одразу після правильної відповіді */
+  .card-drop { position:fixed; left:50%; top:62%; transform:translateX(-50%); z-index:60;
+               background:rgba(38,30,25,.94); border:2px solid #ffd166; color:#fff2e0;
+               font-weight:900; font-size:14px; padding:9px 16px; border-radius:999px;
+               box-shadow:0 10px 26px rgba(0,0,0,.55); pointer-events:none; white-space:nowrap;
+               animation:cardFly 2.1s ease-in forwards; }
+  .card-drop.silver { border-color:#c9d3e0; }
+  .card-drop.bronze { border-color:#cd7f32; }
+  @keyframes cardFly { 0% { opacity:0; transform:translate(-50%,14px) scale(.82); }
+    22% { opacity:1; transform:translate(-50%,0) scale(1.05); }
+    72% { opacity:1; transform:translate(-50%,-4px) scale(1); }
+    100% { opacity:0; transform:translate(-50%,-52px) scale(.92); } }
   .steps { display:flex; gap:6px; align-items:center; margin:10px 0 4px; }
   .steps i { width:24px; height:8px; border-radius:6px; background:#e5e5e5; display:block; }
   .steps i.on { background:#58cc02; } .steps i.ok { background:#ffc800; }
@@ -83,7 +95,7 @@
 <div class="toast" id="toast"></div>
 <script src="train_bank.js?v=20261125k"></script>
 <script src="tasks.js?v=20261127f"></script>
-<script src="game.js?v=20261129a"></script>
+<script src="game.js?v=20261129b"></script>
 <script>
 (function () {
   Game.renderSidebar("learn");
@@ -145,6 +157,8 @@
   var sec = pos ? Game.SECTIONS[pos.section] : null;
   var mode = pos ? (Game.LESSON_MODE[sec.id] || "add") : "add";
   var p0 = Game.load();
+  var lessonReward = null;                       /* нагорода за цю одну задачу */
+  var repeatFlag = Game.isRepeat(p0, task.id);   /* мітка 🔁 «повторити завтра» */
   document.title = task.title + " — Тімолінго";
   var hud = document.getElementById("hud");
   if (hud) { hud.innerHTML = Game.hudHTML(); }
@@ -264,7 +278,7 @@
     }
     function charge() {
       var p = Game.load();
-      if (p.gems < 2) { Game.toast("Не вистачає кристалів 💎 Потренуйся — там їх заробиш!"); return false; }
+      if (p.gems < 2) { Game.toast("Не вистачає кристалів 💎 Розвʼяжи задачу з першої спроби — там найбільше 💎"); return false; }
       Game.addGems(-2); bought = true;
       Game.syncHud();
       b.innerHTML = "🔊 Повторити підказку";
@@ -378,17 +392,35 @@
     return { num: m[1], unit: rest };
   }
 
-  function winMain(btnEl, gems) {
+  var CARD_LABEL = { gold: "золота картка", silver: "срібна картка", bronze: "бронзова картка" };
+  /* картка летить у Альбом — видимий доказ зібраного (Khan Academy Kids: іскри у вантажівку) */
+  function cardDrop(card) {
+    var el = document.createElement("div");
+    el.className = "card-drop " + card;
+    el.textContent = (card === "gold" ? "🥇" : card === "silver" ? "🥈" : "🥉") + " " +
+                     CARD_LABEL[card] + " у Альбомі";
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 2100);
+  }
+
+  function winMain(btnEl, opts) {
+    opts = opts || {};
     disableStage();
     if (btnEl) { btnEl.classList.add("ok"); }
     playDing();
     var r = (btnEl || document.getElementById("manswer")).getBoundingClientRect();
     confetti(r.left + r.width / 2, r.top + r.height / 2);
     Game.clearMistake(task.text);
-    Game.addGems(gems);
+    lessonReward = Game.taskReward(task.id, { first: !wrongAny, assist: !!opts.assist, repeat: repeatFlag });
+    Game.addGems(lessonReward.gems);
     syncHud();
     attempts++;
-    msg(gems > 3 ? "Правильно! +1 крок · +" + gems + " 💎 — сам, без підказок!" : "Правильно! +1 крок · +3 💎");
+    var stars = lessonReward.tier > 1 ? " · " + new Array(lessonReward.tier + 1).join("⭐") : "";
+    var why = lessonReward.card === "gold" ? " — з першої спроби, сам!"
+            : lessonReward.card === "silver" ? " — друга спроба теж рахується"
+            : " — з підказкою; наступного разу без неї буде більше";
+    msg("Правильно! +" + lessonReward.gems + " 💎" + stars + why);
+    cardDrop(lessonReward.card);
     revealAnswer(true);   /* розв'язок звучить одразу після задачі, ще до прикладів */
     advance();
   }
@@ -404,7 +436,7 @@
     else { msg("Спробуй ще 🙂 ❤️ " + left, true); }
   }
 
-  function buildMainOptions(host) {
+  function buildMainOptions(host, gotAssist) {
     var items = task.options.map(function (text, i) { return { text: text, ok: i === task.correct }; });
     for (var i = items.length - 1; i > 0; i--) {
       var j = Math.floor(Math.random() * (i + 1));
@@ -418,7 +450,7 @@
       b.className = "qopt"; b.type = "button"; b.textContent = item.text;
       b.addEventListener("click", function () {
         if (outOfLives || b.disabled) { return; }
-        if (item.ok) { winMain(b, 3); }
+        if (item.ok) { winMain(b, { assist: !!gotAssist }); }
         else { wrongMain(b); }
       });
       btns.push({ b: b, ok: item.ok });
@@ -530,7 +562,7 @@
         return;
       }
       if (bad === 0) {
-        winMain(check, hintUsed ? 3 : 5);
+        winMain(check, { assist: hintUsed });
       } else {
         wrongMain(null);
       }
@@ -587,13 +619,13 @@
         b.addEventListener("click", function () {
           if (b.disabled) { return; }
           var p = Game.load();
-          if (p.gems < 3) { Game.toast("Не вистачає кристалів 💎 Потренуйся — там їх заробиш!"); return; }
+          if (p.gems < 3) { Game.toast("Не вистачає кристалів 💎 Без варіантів задача дає більше 💎"); return; }
           Game.addGems(-3); assistSpent += 3; optsBought = true;
           submitCurrent = null;
           typed = "";
           syncHud();
           Game.toast("Варіанти відкрито · −3 💎");
-          curBtns = buildMainOptions(zone);
+          curBtns = buildMainOptions(zone, true);
           drawAssist();
         });
       } else {
@@ -630,7 +662,7 @@
     submitCurrent = function () {
       if (outOfLives || !typed) { return; }
       if (typed === info.num) {
-        winMain(null, assistSpent === 0 ? 5 : 3);
+        winMain(null, { assist: assistSpent > 0 });
       } else {
         box.className = "kanswer bad";
         wrongMain(null);
@@ -697,27 +729,30 @@
     disableStage();
     var perfect = !wrongAny;
     var seconds = Math.round((Date.now() - started) / 1000);
-    var reward = Game.awardLesson(task.id, perfect, seconds);
+    var reward = Game.awardLesson(task.id, perfect, seconds, { reward: lessonReward });
     var pr = Game.load();
+    var alb = Game.albumStats(pr);
     var text = "Молодець! 🎉 +" + reward.xp + " XP";
-    if (!reward.trophy && reward.gems) { text += " · 💎 +" + reward.gems + " за урок без помилок"; }
-    if (reward.combo >= 3) {
-      text += " · комбо x" + reward.combo;
-      if (reward.comboBonus) { text += " (+" + reward.comboBonus + " XP)"; }
-    }
+    if (!reward.trophy && reward.gems) { text += " · 💎 +" + reward.gems; }
+    if (reward.comboBonus) { text += " · серія x" + reward.combo + " → +" + reward.comboBonus + " 💎"; }
     var dailyGain = Game.claimTaskOfDay(task.id);
-    if (dailyGain) { text += " · +" + dailyGain + " 💎 за задачу дня"; }
+    if (dailyGain) { text += " · +" + dailyGain + " 💎 за задачу дня 🔥"; }
+    text += " · Альбом " + alb.total + " / " + Game.SEQ.length;
     msg(text);
     document.getElementById("stage").innerHTML =
       '<div class="lesson-done"><div class="big">' + (perfect ? "🏆" : "🎉") + '</div>' +
       '<h2>Урок завершено!</h2><div class="muted" style="font-weight:800">' +
       (perfect ? "Головну задачу розв'язано без помилок — ось так!" : "Задачу пройдено. Помилки додамо у повторення.") +
-      '</div></div>';
+      '</div><div style="margin-top:10px;font-weight:900;font-size:13px;color:#ffd166">' +
+      Game.esc(CARD_LABEL[reward.card.card] || "") + " · " + alb.gold + " золотих" +
+      (alb.silver ? " · " + alb.silver + " срібних" : "") + '</div></div>';
     if (reward.trophy) { showTrophy(reward.trophy); }
     revealAnswer(false);   /* не повторюємо аудіо — воно вже пролунало після задачі */
     var nx = document.getElementById("next");
     var nid = Game.nextLessonId(task.id);
+    var ntask = nid ? Game.taskById(nid) : null;
     nx.href = nid ? "level.html?id=" + encodeURIComponent(nid) : "index.html";
+    nx.textContent = ntask ? "Далі: " + ntask.title.slice(0, 28) + " →" : "До карти →";
     nx.style.display = "inline-flex";
     syncHud();
     if (pr.lives <= 0) { Game.toast("Життя закінчились — віднови на карті"); }
@@ -764,7 +799,7 @@
       '<div class="modal-kicker">Кубок розділу</div>' +
       '<h2>' + Game.esc(t.title) + '</h2>' +
       '<div class="modal-sub">Розділ пройдено повністю!</div>' +
-      '<div class="modal-reward"><img src="art/icon_gem.webp?v=20261125k" class="ico" alt=""> +15</div>' +
+      '<div class="modal-reward"><img src="art/icon_gem.webp?v=20261125k" class="ico" alt=""> +' + (t.reward || 15) + '</div>' +
       '<button class="btn modal-btn" id="trophyOk">Забрати кубок</button></div>';
     document.body.appendChild(ov);
     try { document.getElementById("ding").play(); } catch (e) {}

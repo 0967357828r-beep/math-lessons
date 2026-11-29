@@ -21,7 +21,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261127f"></script>
 <script src="avatars.js?v=20261125k"></script>
-<script src="game.js?v=20261129a"></script>
+<script src="game.js?v=20261129b"></script>
 <script>
 (function () {
   var EMOJI = ["🐸", "🦎", "🐛", "🐌", "🦋", "🐞", "🐢", "🐝", "🦊", "🐼", "🦄", "🐙", "🚀", "🌟"];
@@ -116,7 +116,30 @@
              (a.selected ? " disabled" : "") + '>' + label + '</button></div>';
     }).join("");
 
-    html += '</div><div class="card" style="margin-bottom:18px"><h3>Слабкі місця <span class="more">для тата</span></h3>' +
+    /* Альбом карток — видима збірка за розвʼязані задачі (середньострокова ціль) */
+    var alb = Game.albumStats(p);
+    var albIds = [];
+    Game.SEQ.forEach(function (e) { if (p.album[e.id]) { albIds.push(e.id); } });
+    var ALB_EMOJI = { gold: "🥇", silver: "🥈", bronze: "🥉" };
+    var ALB_EDGE = { gold: "rgba(255,209,102,.6)", silver: "rgba(201,211,224,.55)", bronze: "rgba(205,127,50,.55)" };
+    var albHtml = '<div class="card" style="margin-bottom:18px"><h3>Альбом карток <span class="more">🥇 ' +
+      alb.gold + " · 🥈 " + alb.silver + " · 🥉 " + alb.bronze + "</span></h3>" +
+      (albIds.length
+        ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px">' +
+          albIds.slice(0, 60).map(function (id) {
+            var t = Game.taskById(id), c = p.album[id];
+            return '<span title="' + Game.esc(t ? t.title : id) + '" style="width:30px;height:30px;border-radius:8px;' +
+                   'display:inline-flex;align-items:center;justify-content:center;font-size:15px;' +
+                   'background:rgba(38,30,25,.7);border:1px solid ' + (ALB_EDGE[c] || ALB_EDGE.bronze) + '">' +
+                   (ALB_EMOJI[c] || "🥉") + "</span>";
+          }).join("") +
+          (albIds.length > 60 ? '<span style="align-self:center;font-weight:900;color:#ffe6b8">+' + (albIds.length - 60) + "</span>" : "") +
+          "</div><div class=\"muted\" style=\"font-size:12px;font-weight:800\">" + alb.total + " з " + Game.SEQ.length +
+          " задач · 🥇 золота картка — за першу спробу без підказки</div>"
+        : '<div class="muted" style="font-size:13px;font-weight:700">Порожньо. Розвʼяжи задачу з першої спроби — ' +
+          'отримаєш золоту картку 🥇</div>') + "</div>";
+
+    html += '</div>' + albHtml + '<div class="card" style="margin-bottom:18px"><h3>Слабкі місця <span class="more">для тата</span></h3>' +
             weakHtml + '</div>' +
 
       '<div class="card" style="margin-bottom:18px"><h3>Крамниця аватарів <span class="more">💎 ' +
