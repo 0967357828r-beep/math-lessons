@@ -21,7 +21,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261127f"></script>
 <script src="avatars.js?v=20261125k"></script>
-<script src="game.js?v=20261129d"></script>
+<script src="game.js?v=20261129c"></script>
 <script>
 (function () {
   var EMOJI = ["🐸", "🦎", "🐛", "🐌", "🦋", "🐞", "🐢", "🐝", "🦊", "🐼", "🦄", "🐙", "🚀", "🌟"];
@@ -42,8 +42,8 @@
     var lg = Game.leagueOf(Game.load());
     var city = document.getElementById("pageCity");
     if (city) {
-      var cityFile = Game.cityFile(lg.cur, "profile");
-      city.style.backgroundImage = 'url("' + cityFile + '")';
+      var cityFile = lg.cur.city.replace(/[?#].*$/, "").replace(/\.(png|webp)$/, "") + "_profile.webp";
+      city.style.backgroundImage = 'url("' + cityFile + '?v=20261125k")';
     }
   })();
 
@@ -62,7 +62,7 @@
     var p = Game.load();
     Game.save(p);
     var lg = Game.leagueOf(p);
-    var cityFile = Game.cityFile(lg.cur, "profile");
+    var cityFile = lg.cur.city.replace(/[?#].*$/, "").replace(/\.(png|webp)$/, "") + "_profile.webp";
     var ach = Game.achievements(p);
     var host = document.getElementById("profile");
     var doneLevels = Object.keys(p.levels).filter(function (k) { return p.levels[k].done; }).length;
@@ -148,7 +148,7 @@
       '<div class="card" style="margin-bottom:18px"><h3>' + lg.cur.name + ' ліга' +
       ' <a class="more" href="leaderboard.html">дошка</a></h3>' +
       '<div class="league-city" style="background-image:linear-gradient(180deg,rgba(18,14,11,.15),rgba(18,14,11,.75)),url(\'' +
-      cityFile + '")"></div>' +
+      cityFile + '?v=20261125k\')"></div>' +
       '<div class="league-row"><div class="league-badge"><img class="league-crest" src="' +
       lg.cur.crest + '?v=20261125k" alt=""></div><div><b>' + p.xp + ' XP усього</b>' +
       '<div class="muted">' + (lg.next ? "До ліги «" + lg.next.name + "»: " + (lg.next.need - p.xp) + " XP" : "Найвища ліга!") +
