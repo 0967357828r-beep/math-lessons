@@ -75,7 +75,7 @@
 </main>
 
 <div class="toast" id="toast"></div>
-<script src="train_bank.js?v=20261129a"></script>
+<script src="train_bank.js?v=20261129b"></script>
 <script src="train_bank_brackets.js?v=20261127e"></script>
 <script src="game.js?v=20261129c"></script>
 <script>
@@ -309,31 +309,37 @@
     row.appendChild(optB);
   }
 
-  /* ---------- «Три дії»: клітинки проміжних результатів ---------- */
+  /* ---------- Клітинки проміжних результатів (усі багато-дійові режими) ---------- */
   var stepsCur = [], stepVals = [], stepTarget = -1;
   function stepsOf(q) {
-    var toks = q.split("=")[0].replace(/×|•/g, "·").replace(/÷/g, ":").split(/\s+/).filter(Boolean);
-    var nums = [], ops = [];
-    for (var i = 0; i < toks.length; i++) {
-      if (i % 2 === 0) { nums.push(parseInt(toks[i], 10)); } else { ops.push(toks[i]); }
+    var toks = q.split("=")[0].replace(/×|•/g, "·").replace(/÷/g, ":").replace(/[()]/g, " $& ").split(/\s+/).filter(Boolean);
+    var pos = 0, steps = [];
+    function factor() {
+      if (toks[pos] === "(") { pos++; var v = expr(); if (toks[pos] === ")") { pos++; } return v; }
+      var n = parseInt(toks[pos], 10); pos++; return isNaN(n) ? NaN : n;
     }
-    if (nums.some(isNaN)) { return []; }
-    var steps = [], termVals = [nums[0]], pm = [];
-    for (var j = 0; j < ops.length; j++) {
-      if (ops[j] === "·" || ops[j] === ":") {
-        var a = termVals[termVals.length - 1], b = nums[j + 1];
-        var v = ops[j] === "·" ? a * b : (b !== 0 ? a / b : NaN);
-        steps.push({ expr: a + " " + ops[j] + " " + b, val: v });
-        termVals[termVals.length - 1] = v;
-      } else { pm.push(ops[j]); termVals.push(nums[j + 1]); }
+    function term() {
+      var v = factor();
+      while (toks[pos] === "·" || toks[pos] === ":") {
+        var op = toks[pos++], b = factor();
+        var res = op === "·" ? v * b : (b !== 0 ? v / b : NaN);
+        steps.push({ expr: v + " " + op + " " + b, val: res });
+        v = res;
+      }
+      return v;
     }
-    var acc = termVals[0];
-    for (var k = 0; k < pm.length; k++) {
-      var t = termVals[k + 1];
-      var vv = pm[k] === "+" ? acc + t : acc - t;
-      steps.push({ expr: acc + " " + pm[k] + " " + t, val: vv });
-      acc = vv;
+    function expr() {
+      var v = term();
+      while (toks[pos] === "+" || toks[pos] === "-") {
+        var op = toks[pos++], b = term();
+        var res = op === "+" ? v + b : v - b;
+        steps.push({ expr: v + " " + op + " " + b, val: res });
+        v = res;
+      }
+      return v;
     }
+    var total = expr();
+    if (isNaN(total) || pos < toks.length) { return []; }
     return steps;
   }
   function focusNextStep() {
@@ -395,7 +401,7 @@
         });
       });
     } else {
-      stepsCur = (cur.q.indexOf("(") < 0) ? stepsOf(cur.q) : [];
+      stepsCur = stepsOf(cur.q);
       stepVals = stepsCur.map(function () { return ""; });
       stepTarget = -1;
       var stepHTML = "";
