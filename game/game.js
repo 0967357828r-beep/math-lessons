@@ -218,6 +218,7 @@
     p.demotedFor = p.demotedFor || null;
     p.trainAt = p.trainAt || {};
     p.boostUntil = p.boostUntil || 0;
+    powersOf(p);                    /* суперсили: дефолти стану в профілі */
     p.bestCombo = p.bestCombo || 0;
     /* повертаємо комбо x3, якщо воно зникло після оновлення */
     if (p.combo === 0 && p.bestCombo >= 3 && !p.comboRestored) {
@@ -259,6 +260,13 @@
     }
     if (p.weekStart !== mondayStr()) { p.weekXp = 0; p.weekStart = mondayStr(); }
     var t = todayStr();
+    /* ❄️ заморозка серії: рівно один пропущений день не рве серію */
+    if (p.powers.freezes > 0 && p.last && p.last === addDays(t, -2) && p.freezeFor !== t) {
+      p.powers.freezes -= 1;
+      p.last = addDays(t, -1);
+      p.freezeFor = t;
+      save(p);
+    }
     if (!p.stats.days[t]) { p.stats.days[t] = { lessons: 0, perfect: 0, sec: 0, xp: 0 }; }
     if (p.quests.date !== t) {
       p.quests.date = t;
@@ -366,6 +374,9 @@
   var SECTION_GATE = 0.8;
   function gateNeed(total) { return Math.max(1, Math.ceil(total * SECTION_GATE)); }
   function sectionUnlocked(p, si) {
+    var w = p.powers || {};
+    if (w.adv && w.adv[si]) { return true; }          /* 🔑 куплений ключ-аванс */
+    if (bridgeSi(p) === si) { return true; }           /* 🌉 мостик: 5 хвилин проби */
     for (var j = 0; j < si; j++) {
       var pr = sectionProgress(p, SECTIONS[j]);
       if (pr.done < gateNeed(pr.total)) { return false; }
@@ -378,6 +389,7 @@
     if (p.lives <= 0) { return false; }
     var pos = SEQ[seqIdx];
     if (!sectionUnlocked(p, pos.section)) { return false; }
+    if (bridgeSi(p) === pos.section) { return true; }  /* проба: будь-який вузол розділу */
     if (seqIdx === 0) { return true; }
     var prev = SEQ[seqIdx - 1];
     if (prev.section === pos.section) { return isDone(p, prev.id); }
@@ -482,7 +494,7 @@
       /* задача дня має бути відкритою — інакше дитина потрапляє на закритий розділ */
       for (var i = 0; i < SEQ.length; i++) {
         var k = (start + i) % SEQ.length;
-        if (lessonOpen(p, k)) { pick = k; break; }
+        if (lessonOpen(p, k) && bridgeSi(p) !== SEQ[k].section) { pick = k; break; }
       }
       rec = { date: t, id: SEQ[pick].id, done: false };
       p.taskOfDay = rec;
@@ -756,6 +768,38 @@
     });
     var pp = (raw.practicePaid && typeof raw.practicePaid === "object") ? raw.practicePaid : {};
     out.practicePaid = { date: date(pp.date, t), n: Math.round(num(pp.n, 0, 0, 99)) };
+    /* суперсили: без цього бекап губить щити, заморозки й альбом ліг */
+    out.powers = {};
+    var pw = (raw.powers && typeof raw.powers === "object") ? raw.powers : {};
+    out.powers.shields = Math.round(num(pw.shields, 0, 0, 3));
+    out.powers.thoughts = Math.round(num(pw.thoughts, 0, 0, 3));
+    out.powers.freezes = Math.round(num(pw.freezes, 0, 0, 1));
+    out.powers.bridgeSi = Math.round(num(pw.bridgeSi, -1, -1, Math.max(0, SECTIONS.length - 1)));
+    out.powers.bridgeUntil = Math.max(0, Math.min(Number(pw.bridgeUntil) || 0, Date.now() + 10 * 60 * 1000));
+    out.powers.adv = {};
+    var ad = (pw.adv && typeof pw.adv === "object") ? pw.adv : {};
+    Object.keys(ad).forEach(function (k) {
+      var i = Number(k);
+      if (ad[k] && i >= 0 && i < SECTIONS.length) { out.powers.adv[i] = true; }
+    });
+    out.powers.leagues = {};
+    var lc = (pw.leagues && typeof pw.leagues === "object") ? pw.leagues : {};
+    Object.keys(lc).forEach(function (k) {
+      var i = Number(k);
+      if (lc[k] && i >= 0 && i < LEAGUES.length) { out.powers.leagues[i] = true; }
+    });
+    out.powers.albumAll = !!pw.albumAll;
+    out.powers.themes = {};
+    var tm = (pw.themes && typeof pw.themes === "object") ? pw.themes : {};
+    THEMES.forEach(function (x) { if (tm[x.id]) { out.powers.themes[x.id] = true; } });
+    out.powers.theme = out.powers.themes[pw.theme] ? pw.theme : "";
+    out.powers.emblems = {};
+    var em = (pw.emblems && typeof pw.emblems === "object") ? pw.emblems : {};
+    EMBLEMS.forEach(function (x) { if (em[x.id]) { out.powers.emblems[x.id] = true; } });
+    out.powers.emblem = out.powers.emblems[pw.emblem] ? pw.emblem : "";
+    out.powers.hourglassAt = Math.max(0, Math.min(Number(pw.hourglassAt) || 0, Date.now()));
+    out.freezeFor = date(pw.freezeFor, null);
+
     out.repeat = {};
     var rp = (raw.repeat && typeof raw.repeat === "object") ? raw.repeat : {};
     Object.keys(rp).forEach(function (k) { if (/^[a-z0-9_]{1,60}$/i.test(k)) { out.repeat[k] = date(rp[k], t); } });
@@ -821,6 +865,355 @@
     p.lives = Math.max(0, p.lives - 1);
     save(p);
     return p.lives;
+  }
+
+  /* ================= СУПЕРСИЛИ ПРОФІЛЯ =================
+     Економіка 4.0: продаємо ЧАС, ПРАВО НА ПОМИЛКУ й ЦІКАВІСТЬ — ніколи XP.
+     Курс зашитий у HEAL_COST: 10 ❤️ = 67 💎, тобто 1 ❤️ ≈ 6.7 💎. */
+  var POWERS = [
+    { id: "shield", cat: "guard", ico: "🛡️", name: "Щит серця", gems: 14, hearts: 2, cap: 3,
+      eff: "Наступна помилка не знімає серце", lim: "Запас — до 3" },
+    { id: "thought", cat: "guard", ico: "🔄", name: "Друга думка", gems: 14, cap: 3,
+      eff: "Помилка не забирає бонус «без помилок» — картка 🥇 не втрачена", lim: "Запас — до 3" },
+    { id: "heart", cat: "guard", ico: "❤️", name: "Одне серце", gems: 7,
+      eff: "+1 ❤️ одразу, без чекання 30 хвилин", lim: "Діє лише коли є втрати" },
+    { id: "freeze", cat: "guard", ico: "❄️", name: "Заморозка серії", gems: 30, cap: 1,
+      eff: "Один пропущений день не рве серію 🔥", lim: "Запас — 1" },
+
+    { id: "bridge", cat: "probe", ico: "🌉", name: "Мостик на 5 хвилин", gems: 10, hearts: 2,
+      eff: "Відчиняє наступний розділ на 5 хв: подивитись і спробувати", lim: "Проба: без 💎 і без ❤️" },
+    { id: "advance", cat: "probe", ico: "🔑", name: "Ключ-аванс розділу", gems: 80,
+      eff: "Відкриває наступний розділ назавжди, навіть без 80%", lim: "Треба ≥50% попереднього" },
+    { id: "league", cat: "probe", ico: "🏙️", name: "Листівка з ліги", gems: 6,
+      eff: "Герб і місто наступної ліги + скільки XP лишилось", lim: "Досягнута ліга — безкоштовно" },
+    { id: "album", cat: "probe", ico: "📚", name: "Альбом усіх 21 ліги", gems: 40,
+      eff: "Уся драбина ліг із містами й порогами", lim: "Разом дешевше, ніж по одній" },
+
+    { id: "hourglass", cat: "time", ico: "⏳", name: "Пісочний годинник", gems: 8,
+      eff: "Скидає 10-хвилинну перерву тренування", lim: "Раз на годину" },
+    { id: "brew", cat: "time", ico: "🧪", name: "Подовжити зілля", gems: 12,
+      eff: "+20 хв подвоєння XP до того, що вже діє", lim: "До 2 годин поспіль" },
+
+    { id: "theme", cat: "look", ico: "🌙", name: "Тема стежки", gems: 50,
+      eff: "Осіння, нічна або зимова палітра гри", lim: "Купується раз, міняється вільно" },
+    { id: "emblem", cat: "look", ico: "🏅", name: "Емблема на картку", gems: 25,
+      eff: "Значок на золотих картках Альбому", lim: "4 емблеми на вибір" },
+
+    { id: "duel", cat: "duel", ico: "⚔️", name: "Дуель з Тімком", gems: 10,
+      eff: "5 прикладів на швидкість: 3/5 → +25 💎, 5/5 → +40 💎", lim: "Результат — за вміння" },
+    { id: "trial3", cat: "duel", ico: "🎯", name: "Трійка на розбір", gems: 6,
+      eff: "Три схожі задачі на слабке місце + підказка", lim: "Бере найчастішу помилку" }
+  ];
+  var POWER_CATS = [{ id: "probe", name: "Підглянути" }, { id: "guard", name: "Захист" },
+                    { id: "time", name: "Час" }, { id: "look", name: "Колекція" },
+                    { id: "duel", name: "Дуелі" }];
+  var THEMES = [{ id: "osinnia", name: "Осіння", ico: "🍂" },
+                { id: "nichna", name: "Нічна", ico: "🌌" },
+                { id: "zymova", name: "Зимова", ico: "❄️" }];
+  var EMBLEMS = [{ id: "bolt", ico: "⚡" }, { id: "fire", ico: "🔥" },
+                 { id: "star", ico: "⭐" }, { id: "trophy", ico: "🏆" }];
+  var BRIDGE_MS = 5 * 60 * 1000;
+  var HOURGLASS_MS = 60 * 60 * 1000;
+  var BOOST_CAP_MS = 2 * 60 * 60 * 1000;
+  var LEAGUE_CARD_COST = 6;
+  var ALBUM_COST = 40;
+
+  function powerDef(id) {
+    for (var i = 0; i < POWERS.length; i++) { if (POWERS[i].id === id) { return POWERS[i]; } }
+    return null;
+  }
+  /* нормалізація стану суперсил (мутує p.powers) */
+  function powersOf(p) {
+    var w = (p.powers && typeof p.powers === "object") ? p.powers : (p.powers = {});
+    w.shields = Math.max(0, Math.min(3, Math.round(w.shields || 0)));
+    w.thoughts = Math.max(0, Math.min(3, Math.round(w.thoughts || 0)));
+    w.freezes = Math.max(0, Math.min(1, Math.round(w.freezes || 0)));
+    w.bridgeSi = typeof w.bridgeSi === "number" ? w.bridgeSi : -1;
+    w.bridgeUntil = w.bridgeUntil || 0;
+    w.adv = (w.adv && typeof w.adv === "object") ? w.adv : {};
+    w.leagues = (w.leagues && typeof w.leagues === "object") ? w.leagues : {};
+    w.themes = (w.themes && typeof w.themes === "object") ? w.themes : {};
+    w.emblems = (w.emblems && typeof w.emblems === "object") ? w.emblems : {};
+    w.albumAll = !!w.albumAll;
+    w.theme = w.theme || "";
+    w.emblem = w.emblem || "";
+    w.hourglassAt = w.hourglassAt || 0;
+    return w;
+  }
+  function bridgeSi(p) {
+    var w = p.powers || {};
+    return (w.bridgeUntil || 0) > Date.now() ? w.bridgeSi : -1;
+  }
+  function bridgeLeftMs() {
+    var w = load().powers;
+    return Math.max(0, (w.bridgeUntil || 0) - Date.now());
+  }
+  /* пробний урок: розділ відкритий мостиком і звичайно закритий */
+  function trialMode(id) {
+    var pos = positionOf(id);
+    if (!pos) { return null; }
+    var p = load();
+    if (bridgeSi(p) !== pos.section) { return null; }
+    if (sectionGateOk(p, pos.section)) { return null; }   /* уже відкритий — це звичайний урок */
+    return { si: pos.section, left: Math.max(0, (p.powers.bridgeUntil || 0) - Date.now()) };
+  }
+  function sectionGateOk(p, si) {
+    for (var j = 0; j < si; j++) {
+      var pr = sectionProgress(p, SECTIONS[j]);
+      if (pr.done < gateNeed(pr.total)) { return false; }
+    }
+    return true;
+  }
+
+  /* Купівля. payWith: "hearts" — платити серцями (якщо предмет це дозволяє). */
+  function buyPower(id, payWith) {
+    var def = powerDef(id);
+    if (!def) { return { error: "nope" }; }
+    var p = load();
+    var w = powersOf(p);
+    var useHearts = payWith === "hearts" && !!def.hearts;
+    var price = useHearts ? def.hearts : def.gems;
+    var blk = gateBlocker(p);
+    var target = blk ? blk.index + 1 : -1;
+
+    if (id === "shield" && w.shields >= 3) { return { error: "cap", def: def }; }
+    if (id === "thought" && w.thoughts >= 3) { return { error: "cap", def: def }; }
+    if (id === "freeze" && w.freezes >= 1) { return { error: "cap", def: def }; }
+    if (id === "heart" && p.lives >= MAX_LIVES) { return { error: "full", def: def }; }
+    if (id === "bridge") {
+      if (bridgeLeftMs() > 0) { return { error: "active", def: def, left: bridgeLeftMs() }; }
+      if (target < 0 || target >= SECTIONS.length) { return { error: "nogate", def: def }; }
+      if (useHearts && p.lives < price) { return { error: "hearts", def: def, need: price }; }
+    }
+    if (id === "advance") {
+      if (target < 0 || target >= SECTIONS.length) { return { error: "nogate", def: def }; }
+      if (w.adv[target]) { return { error: "already", def: def }; }
+      var prevPr = sectionProgress(p, SECTIONS[blk.index]);
+      if (prevPr.pct < 0.5) { return { error: "early", def: def, pct: Math.round(prevPr.pct * 100) }; }
+    }
+    if (id === "hourglass") {
+      var wait = HOURGLASS_MS - (Date.now() - (w.hourglassAt || 0));
+      if (wait > 0) { return { error: "wait", def: def, left: wait }; }
+    }
+    if (id === "brew" && (p.boostUntil || 0) - Date.now() > BOOST_CAP_MS - BOOST_MS) {
+      return { error: "boostcap", def: def };
+    }
+    if (useHearts) {
+      if (p.lives < price) { return { error: "hearts", def: def, need: price }; }
+      p.lives -= price;
+    } else {
+      if (p.gems < price) { return { error: "gems", def: def, need: price }; }
+      p.gems -= price;
+    }
+
+    var msg = "";
+    if (id === "shield") { w.shields += 1; msg = "🛡️ Щит у запасі: " + w.shields; }
+    else if (id === "thought") { w.thoughts += 1; msg = "🔄 Друга думка в запасі: " + w.thoughts; }
+    else if (id === "freeze") { w.freezes = 1; msg = "❄️ Серію заморожено на один пропуск"; }
+    else if (id === "heart") { p.lives = Math.min(MAX_LIVES, p.lives + 1); p.livesTs = Date.now(); msg = "❤️ +1 серце"; }
+    else if (id === "bridge") {
+      w.bridgeSi = target; w.bridgeUntil = Date.now() + BRIDGE_MS;
+      msg = "🌉 Розділ «" + SECTIONS[target].title + "» відчинено на 5 хвилин";
+    }
+    else if (id === "advance") { w.adv[target] = true; msg = "🔑 Розділ «" + SECTIONS[target].title + "» відкрито авансом"; }
+    else if (id === "hourglass") { p.trainAt = {}; w.hourglassAt = Date.now(); msg = "⏳ Тренування знову готове"; }
+    else if (id === "brew") {
+      p.boostUntil = Math.min(Date.now() + BOOST_CAP_MS, Math.max(Date.now(), p.boostUntil || 0) + BOOST_MS);
+      msg = "🧪 Зілля подовжено";
+    }
+    save(p);
+    return { ok: true, def: def, msg: msg, gems: p.gems, lives: p.lives };
+  }
+
+  /* Альбом ліг: досягнуті — безкоштовні, решта по 6 💎 */
+  function leagueAlbum() {
+    var p = load(), w = powersOf(p);
+    var cur = leagueOf(p).index;
+    return LEAGUES.map(function (lg, i) {
+      return { index: i, name: lg.name, crest: lg.crest, city: lg.city, need: lg.need,
+               color: lg.color, reached: i <= cur, owned: !!w.leagues[i] || w.albumAll,
+               price: LEAGUE_CARD_COST, next: i === cur + 1 };
+    });
+  }
+  function buyLeagueCard(i) {
+    i = Math.round(Number(i));
+    if (!(i >= 0 && i < LEAGUES.length)) { return { error: "nope" }; }
+    var p = load(), w = powersOf(p);
+    var cur = leagueOf(p).index;
+    if (i <= cur || w.leagues[i] || w.albumAll) { return { error: "free" }; }
+    if (p.gems < LEAGUE_CARD_COST) { return { error: "gems", need: LEAGUE_CARD_COST }; }
+    p.gems -= LEAGUE_CARD_COST;
+    w.leagues[i] = true;
+    save(p);
+    return { ok: true, gems: p.gems, name: LEAGUES[i].name };
+  }
+  function buyAlbum() {
+    var p = load(), w = powersOf(p);
+    if (w.albumAll) { return { error: "already" }; }
+    if (p.gems < ALBUM_COST) { return { error: "gems", need: ALBUM_COST }; }
+    p.gems -= ALBUM_COST;
+    w.albumAll = true;
+    save(p);
+    return { ok: true, gems: p.gems };
+  }
+  function themeList() {
+    var w = load().powers;
+    return THEMES.map(function (t) {
+      return { id: t.id, name: t.name, ico: t.ico, owned: !!w.themes[t.id], on: w.theme === t.id,
+               price: 50 };
+    });
+  }
+  function buyTheme(id) {
+    var p = load(), w = powersOf(p);
+    if (THEMES.filter(function (t) { return t.id === id; }).length === 0) { return { error: "nope" }; }
+    if (w.themes[id]) { return { error: "already" }; }
+    if (p.gems < 50) { return { error: "gems", need: 50 }; }
+    p.gems -= 50; w.themes[id] = true; w.theme = id;
+    save(p);
+    return { ok: true, gems: p.gems, name: id };
+  }
+  function useTheme(id) {
+    var p = load(), w = powersOf(p);
+    if (id === "") { w.theme = ""; save(p); return { ok: true }; }
+    if (!w.themes[id]) { return { error: "locked" }; }
+    w.theme = id; save(p);
+    return { ok: true };
+  }
+  function emblemList() {
+    var w = load().powers;
+    return EMBLEMS.map(function (e) {
+      return { id: e.id, ico: e.ico, owned: !!w.emblems[e.id], on: w.emblem === e.id, price: 25 };
+    });
+  }
+  function buyEmblem(id) {
+    var p = load(), w = powersOf(p);
+    if (EMBLEMS.filter(function (e) { return e.id === id; }).length === 0) { return { error: "nope" }; }
+    if (w.emblems[id]) { return { error: "already" }; }
+    if (p.gems < 25) { return { error: "gems", need: 25 }; }
+    p.gems -= 25; w.emblems[id] = true; w.emblem = id;
+    save(p);
+    return { ok: true, gems: p.gems };
+  }
+  function useEmblem(id) {
+    var p = load(), w = powersOf(p);
+    if (id !== "" && !w.emblems[id]) { return { error: "locked" }; }
+    w.emblem = id; save(p);
+    return { ok: true };
+  }
+  function applyTheme() {
+    try {
+      var th = load().powers.theme || "";
+      document.body.setAttribute("data-theme", th);
+    } catch (e) {}
+  }
+
+  /* Помилка в головній задачі: спершу щит (рятує серце), потім друга думка (рятує картку) */
+  function absorbMistake() {
+    var p = load(), w = powersOf(p);
+    if (w.shields > 0) {
+      w.shields -= 1; save(p);
+      return { shield: true, thought: false, lives: p.lives, shields: w.shields };
+    }
+    p.lives = Math.max(0, p.lives - 1);
+    if (w.thoughts > 0) {
+      w.thoughts -= 1; save(p);
+      return { shield: false, thought: true, lives: p.lives, thoughts: w.thoughts };
+    }
+    save(p);
+    return { shield: false, thought: false, lives: p.lives };
+  }
+
+  /* ---------- дуель: 5 прикладів, виплата за результат ---------- */
+  function ri(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function duelStart() {
+    var p = load();
+    if (p.gems < 10) { return { error: "gems", need: 10 }; }
+    p.gems -= 10; save(p);
+    var qs = [], guard = 0;
+    while (qs.length < 5 && guard++ < 60) {
+      var kind = ri(0, 3), q, a;
+      if (kind === 0) { var x = ri(11, 58), y = ri(12, 39); q = x + " + " + y; a = x + y; }
+      else if (kind === 1) { var x2 = ri(32, 96), y2 = ri(11, 29); q = x2 + " − " + y2; a = x2 - y2; }
+      else if (kind === 2) { var x3 = ri(3, 9), y3 = ri(4, 9); q = x3 + " · " + y3; a = x3 * y3; }
+      else { var b4 = ri(3, 9), a4 = ri(4, 9); q = (b4 * a4) + " : " + b4; a = a4; }
+      if (qs.filter(function (z) { return z.q === q; }).length === 0) { qs.push({ q: q, a: a }); }
+    }
+    return { questions: qs, gems: p.gems };
+  }
+  function duelFinish(correct) {
+    correct = Math.max(0, Math.min(5, Math.round(correct)));
+    var p = load();
+    var win = correct >= 5 ? 40 : correct >= 3 ? 25 : 0;
+    if (win) { p.gems += win; save(p); }
+    return { correct: correct, win: win, gems: load().gems };
+  }
+
+  /* ---------- трійка на розбір: 3 схожі задачі на слабке місце ---------- */
+  var TRIAL_HINT = {
+    add: "Складай порозрядно: десятки до десятків, одиниці до одиниць.",
+    sub: "Віднімай порозрядно; якщо одиниць не вистачає — позич десять.",
+    mul: "Розклади один множник: 7 · 8 = 7 · 5 + 7 · 3.",
+    div: "Питай себе: на що помножити дільник, щоб вийшло ділене?",
+    big: "Спочатку додай сотні, потім десятки, потім одиниці.",
+    chain: "Спершу множення й ділення, додавання — після.",
+    paren: "Спершу дужки, потім · і :, останніми + і −.",
+    times: "Помнож на одиниці, потім на десятки, результати додай.",
+    mix: "Визнач порядок дій і йди по одному кроку."
+  };
+  function trialMode2() {
+    var p = load();
+    var cnt = {};
+    (p.mistakes || []).forEach(function (m) { if (m.mode) { cnt[m.mode] = (cnt[m.mode] || 0) + 1; } });
+    var best = "", n = 0;
+    Object.keys(cnt).forEach(function (k) { if (cnt[k] > n) { n = cnt[k]; best = k; } });
+    return best || "mul";
+  }
+  function trialQuestions(mode) {
+    var out = [], guard = 0;
+    while (out.length < 3 && guard++ < 60) {
+      var q, a;
+      if (mode === "sub") { var x = ri(41, 96), y = ri(12, 39); q = x + " − " + y; a = x - y; }
+      else if (mode === "add") { var x2 = ri(23, 78), y2 = ri(14, 59); q = x2 + " + " + y2; a = x2 + y2; }
+      else if (mode === "div") { var b = ri(3, 9), r = ri(3, 9); q = (b * r) + " : " + b; a = r; }
+      else if (mode === "big") { var x3 = ri(120, 580), y3 = ri(35, 190); q = x3 + " + " + y3; a = x3 + y3; }
+      else if (mode === "chain") { var c1 = ri(2, 9), c2 = ri(2, 9), c3 = ri(2, 30); q = c1 + " · " + c2 + " + " + c3; a = c1 * c2 + c3; }
+      else if (mode === "paren") { var p1 = ri(20, 60), p2 = ri(5, 18), p3 = ri(2, 6), p4 = ri(3, 30);
+        q = "(" + p1 + " − " + p2 + ") : " + p3 + " + " + p4; a = Math.round((p1 - p2) / p3) + p4;
+        if ((p1 - p2) % p3 !== 0) { continue; } }
+      else if (mode === "times") { var t1 = ri(12, 29), t2 = ri(2, 6); q = t1 + " · " + t2; a = t1 * t2; }
+      else { var m1 = ri(3, 9), m2 = ri(3, 9); q = m1 + " · " + m2; a = m1 * m2; }
+      if (out.filter(function (z) { return z.q === q; }).length === 0) {
+        out.push({ q: q, a: a, hint: TRIAL_HINT[mode] || TRIAL_HINT.mix });
+      }
+    }
+    return out;
+  }
+  function trialStart() {
+    var p = load();
+    if (p.gems < 6) { return { error: "gems", need: 6 }; }
+    p.gems -= 6; save(p);
+    var mode = trialMode2();
+    return { mode: mode, items: trialQuestions(mode), gems: p.gems };
+  }
+
+  /* знімок стану для профілю */
+  function powerState() {
+    var p = load(), w = p.powers;
+    var gate = gateBlocker(p);
+    return {
+      gems: p.gems, lives: p.lives, maxLives: MAX_LIVES,
+      shields: w.shields, thoughts: w.thoughts, freezes: w.freezes,
+      bridgeLeft: Math.max(0, (w.bridgeUntil || 0) - Date.now()), bridgeSi: w.bridgeSi,
+      adv: w.adv, albumAll: w.albumAll, albumCount: Object.keys(w.leagues).length,
+      theme: w.theme, emblem: w.emblem,
+      hourglassLeft: Math.max(0, HOURGLASS_MS - (Date.now() - (w.hourglassAt || 0))),
+      boostLeft: Math.max(0, (p.boostUntil || 0) - Date.now()),
+      freezeToday: p.freezeFor === todayStr(),
+      gateSi: gate ? gate.index + 1 : -1,
+      gateTitle: gate ? SECTIONS[gate.index].title : "",
+      gatePct: gate ? Math.round(sectionProgress(p, SECTIONS[gate.index]).pct * 100) : 0,
+      gemsToAlbum: ALBUM_COST
+    };
   }
 
   /* ---------- квести дня ---------- */
@@ -955,6 +1348,7 @@
     var p = load();
     var lg = leagueOf(p);
     document.body.classList.toggle("winter-league", !!lg.cur.winter);
+    applyTheme();                    /* 🌙 тема стежки з профілю */
     var html = '<a class="logo" href="index.html">Тімолінго</a>';
     html += '<nav class="nav">';
     NAV.forEach(function (n) {
@@ -982,6 +1376,16 @@
     return '<span class="chip boost" style="color:#c792ff"><b id="hud-boost">' + boostText(left) + '</b></span>';
   }
 
+  function bridgeText(left) {
+    var s = Math.ceil(left / 1000);
+    return "🌉 " + Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
+  }
+  function bridgeChip() {
+    var left = bridgeLeftMs();
+    if (left <= 0) { return ""; }
+    return '<span class="chip" style="color:#9ad7ff"><b id="hud-bridge">' + bridgeText(left) + '</b></span>';
+  }
+
   function hudHTML() {
     var p = load();
     return '<span class="chip lives"><img src="art/icon_heart.webp?v=20261120b" class="ico sm" alt=""> <b id="hud-lives">' + p.lives + '</b></span>' +
@@ -989,7 +1393,7 @@
            '<span class="chip xp"><img src="art/ach_bolt.webp?v=20261120b" class="ico sm" alt=""> <b id="hud-xp">' + p.xp + '</b></span>' +
            '<span class="chip streak"><img src="art/ach_fire.webp?v=20261120b" class="ico sm" alt=""> <b id="hud-streak">' + p.streak + '</b></span>' +
            '<span class="chip combo"><img src="art/icon_star.webp?v=20261120b" class="ico sm" alt=""> <b id="hud-combo">x' + (p.combo || 0) + '</b></span>' +
-           boostChip();
+           boostChip() + bridgeChip();
   }
   function syncHud() {
     var p = load();
@@ -1007,13 +1411,20 @@
     clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("show"); }, 2300);
   }
 
-  /* тік лічильника зілля подвоєння в HUD */
+  /* тік лічильників зілля й мостика в HUD */
   setInterval(function () {
-    var el = document.getElementById("hud-boost");
-    if (!el) { return; }
-    var left = boostLeft();
-    if (left <= 0) { el.parentNode.style.display = "none"; return; }
-    el.textContent = boostText(left);
+    var eb = document.getElementById("hud-boost");
+    if (eb) {
+      var left = boostLeft();
+      if (left <= 0) { eb.parentNode.style.display = "none"; }
+      else { eb.textContent = boostText(left); }
+    }
+    var ebr = document.getElementById("hud-bridge");
+    if (ebr) {
+      var bl = bridgeLeftMs();
+      if (bl <= 0) { ebr.textContent = ""; ebr.parentNode.style.display = "none"; }
+      else { ebr.textContent = bridgeText(bl); }
+    }
   }, 1000);
 
   function esc(s) {
@@ -1045,6 +1456,14 @@
     takeMistake: takeMistake, clearMistake: clearMistake, lessonSteps: lessonSteps,
     sanitize: sanitize, SECTION_SHADE: SECTION_SHADE, LESSON_MODE: LESSON_MODE,
     shopItems: shopItems, buyItem: buyItem, equipItem: equipItem, SHOP: SHOP, shopIconHTML: shopIconHTML,
-    avatarShop: avatarShop, buyAvatar: buyAvatar, selectAvatar: selectAvatar
+    avatarShop: avatarShop, buyAvatar: buyAvatar, selectAvatar: selectAvatar,
+    /* суперсили профілю */
+    POWERS: POWERS, POWER_CATS: POWER_CATS, THEMES: THEMES, EMBLEMS: EMBLEMS,
+    powerState: powerState, buyPower: buyPower, absorbMistake: absorbMistake,
+    trialMode: trialMode, bridgeLeftMs: bridgeLeftMs,
+    leagueAlbum: leagueAlbum, buyLeagueCard: buyLeagueCard, buyAlbum: buyAlbum,
+    themeList: themeList, buyTheme: buyTheme, useTheme: useTheme, applyTheme: applyTheme,
+    emblemList: emblemList, buyEmblem: buyEmblem, useEmblem: useEmblem,
+    duelStart: duelStart, duelFinish: duelFinish, trialStart: trialStart
   };
 })();

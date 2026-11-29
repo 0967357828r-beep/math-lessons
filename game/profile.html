@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Профіль — Тімолінго</title>
-<link rel="stylesheet" href="game.css?v=20261125k">
+<link rel="stylesheet" href="game.css?v=20261129s2">
 </head>
 <body>
 <div class="story-deco" aria-hidden="true"><span>🍄</span><span>🌿</span><span>✨</span></div>
@@ -21,7 +21,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261127f"></script>
 <script src="avatars.js?v=20261125k"></script>
-<script src="game.js?v=20261129g"></script>
+<script src="game.js?v=20261129s2"></script>
 <script>
 (function () {
   var EMOJI = ["🐸", "🦎", "🐛", "🐌", "🦋", "🐞", "🐢", "🐝", "🦊", "🐼", "🦄", "🐙", "🚀", "🌟"];
@@ -56,6 +56,373 @@
   function daysJoined(iso) {
     var a = new Date(iso + "T00:00:00"), b = new Date(Game.todayStr() + "T00:00:00");
     return Math.max(1, Math.round((b - a) / 86400000) + 1);
+  }
+
+  /* ---------------- СУПЕРСИЛИ ---------------- */
+  var powCat = "probe";
+
+  function mmss(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
+  }
+  function emblemIco(id) {
+    var e = (Game.EMBLEMS || []).filter(function (x) { return x.id === id; })[0];
+    return e ? e.ico : "";
+  }
+  function powButtons(def, st) {
+    var b = "";
+    var capped = (def.id === "shield" && st.shields >= 3) || (def.id === "thought" && st.thoughts >= 3) ||
+                 (def.id === "freeze" && st.freezes >= 1);
+    if (def.id === "shield" || def.id === "thought" || def.id === "freeze") {
+      b += '<button class="btn blue" data-pow="' + def.id + '" data-pay="gems"' + (capped ? " disabled" : "") +
+           '>Купити · 💎 ' + def.gems + "</button>";
+      if (def.hearts) {
+        b += '<button class="btn ghost" data-pow="' + def.id + '" data-pay="hearts"' + (capped ? " disabled" : "") +
+             ' title="Заплатити серцями">❤️ 2</button>';
+      }
+    } else if (def.id === "heart") {
+      b += '<button class="btn blue" data-pow="heart" data-pay="gems"' + (st.lives >= st.maxLives ? " disabled" : "") +
+           ">купити · 💎 " + def.gems + "</button>";
+    } else if (def.id === "bridge") {
+      if (st.bridgeLeft > 0) { b += '<span class="pow-chip" style="color:#9ad7ff">🌉 діє ' + mmss(st.bridgeLeft) + "</span>"; }
+      else {
+        b += '<button class="btn blue" data-pow="bridge" data-pay="gems"' + (st.gateSi < 0 ? " disabled" : "") +
+             ">Відчинити · 💎 " + def.gems + "</button>" +
+             '<button class="btn ghost" data-pow="bridge" data-pay="hearts"' + (st.gateSi < 0 ? " disabled" : "") +
+             ">❤️ " + def.hearts + "</button>";
+      }
+    } else if (def.id === "advance") {
+      b += '<button class="btn blue" data-pow="advance" data-pay="gems">' +
+           (st.gateSi < 0 ? "Усе відкрито" : "Відкрити авансом · 💎 " + def.gems) + "</button>";
+    } else if (def.id === "league") {
+      var nx = Game.leagueAlbum().filter(function (x) { return x.next; })[0];
+      b += '<button class="btn ghost" data-act="league"' + (nx ? ' data-i="' + nx.index + '"' : " disabled") + ">" +
+           (nx ? "Показати «" + nx.name + "»" : "Найвища ліга вже твоя") + "</button>";
+    } else if (def.id === "album") {
+      b += '<button class="btn blue" data-act="album"' + (st.albumAll ? " disabled" : "") + ">" +
+           (st.albumAll ? "Альбом зібрано" : "Зібрати альбом · 💎 " + def.gems) + "</button>";
+    } else if (def.id === "hourglass") {
+      b += st.hourglassLeft > 0
+        ? '<button class="btn ghost" disabled>⏳ ще ' + mmss(st.hourglassLeft) + "</button>"
+        : '<button class="btn blue" data-pow="hourglass" data-pay="gems">Освіжити · 💎 ' + def.gems + "</button>";
+    } else if (def.id === "brew") {
+      b += '<button class="btn blue" data-pow="brew" data-pay="gems"' + (st.boostLeft > 0 ? "" : " disabled") + ">" +
+           (st.boostLeft > 0 ? "Подовжити · 💎 " + def.gems : "Спершу знайди зілля 🧪") + "</button>";
+    } else if (def.id === "theme" || def.id === "emblem") {
+      b += '<button class="btn ghost" data-pick="' + def.id + '">Обрати</button>';
+    } else if (def.id === "duel") {
+      b += '<button class="btn blue" data-act="duel">Грати · 💎 ' + def.gems + "</button>";
+    } else if (def.id === "trial3") {
+      b += '<button class="btn ghost" data-act="trial3">Розібрати · 💎 ' + def.gems + "</button>";
+    }
+    return b;
+  }
+
+  function leagueGridHTML() {
+    var p = loadP();
+    return '<div class="pow-album">' + Game.leagueAlbum().map(function (a) {
+      var locked = !a.reached && !a.owned;
+      return '<button class="lgcard' + (locked ? " locked" : "") + (a.next ? " next" : "") + '" data-act="league" data-i="' +
+             a.index + '" title="' + Game.esc(a.name) + ' ліга · ' + a.need + ' XP">' +
+             (locked ? '<span class="lp">💎' + a.price + "</span>" : "") +
+             '<img src="' + a.crest + '" alt=""><span>' + Game.esc(a.name) + "</span></button>";
+    }).join("") + "</div>";
+  }
+
+  function powersHTML() {
+    var st = Game.powerState();
+    var h = '<div class="card" style="margin-bottom:18px" id="powersCard"><h3>Суперсили <span class="more">💎 ' +
+            st.gems + "</span></h3>";
+    h += '<div class="pow-stock">' +
+         '<span class="pow-chip' + (st.shields ? "" : " off") + '">🛡️ ' + st.shields + "</span>" +
+         '<span class="pow-chip' + (st.thoughts ? "" : " off") + '">🔄 ' + st.thoughts + "</span>" +
+         '<span class="pow-chip' + (st.freezes ? "" : " off") + '">❄️ ' + st.freezes + "</span>" +
+         (st.bridgeLeft > 0 ? '<span class="pow-chip" style="color:#9ad7ff">🌉 ' + mmss(st.bridgeLeft) + "</span>" : "") +
+         (st.boostLeft > 0 ? '<span class="pow-chip" style="color:#c792ff">🧪 ' + mmss(st.boostLeft) + "</span>" : "") +
+         (st.freezeToday ? '<span class="pow-chip">❄️ серія врятована сьогодні</span>' : "") +
+         "</div>";
+    h += '<div class="pow-tabs">' + Game.POWER_CATS.map(function (c) {
+      return '<button class="pow-tab' + (powCat === c.id ? " on" : "") + '" data-pcat="' + c.id + '">' + c.name + "</button>";
+    }).join("") + "</div>";
+    h += '<div class="pow-grid">' + Game.POWERS.filter(function (x) { return x.cat === powCat; }).map(function (def) {
+      return '<div class="pow"><div class="ph"><span class="pi">' + def.ico + '</span><span class="pn">' + def.name +
+             '</span><span class="pm">💎 ' + def.gems + (def.hearts ? " / ❤️ " + def.hearts : "") + "</span></div>" +
+             '<div class="pe">' + def.eff + "</div>" + (def.lim ? '<div class="pl">' + def.lim + "</div>" : "") +
+             '<div class="pb">' + powButtons(def, st) + "</div></div>";
+    }).join("") + "</div>";
+
+    if (powCat === "probe") {
+      var nextLg = Game.leagueAlbum().filter(function (x) { return x.next; })[0];
+      h += '<div class="muted" style="font-size:11.5px;font-weight:800;margin:14px 0 0">Альбом ліг — ' +
+           (st.albumAll ? "увесь зібрано" : "відкрито " + st.albumCount + " із 21") +
+           (nextLg ? " · наступна: " + Game.esc(nextLg.name) + " (" + nextLg.need + " XP)" : "") + "</div>" +
+           leagueGridHTML();
+    } else if (powCat === "look") {
+      var themes = Game.themeList(), embs = Game.emblemList();
+      h += '<div class="muted" style="font-size:11.5px;font-weight:800;margin:14px 0 6px">Тема стежки — 50 💎 за тему, міняти вільно</div>' +
+           '<div class="pow-theme">' + themes.map(function (t) {
+             return '<button class="pow-swatch' + (t.on ? " on" : "") + (t.owned ? "" : " locked") + '" data-theme="' + t.id + '">' +
+                    t.ico + " " + t.name + (t.owned ? (t.on ? " · обрано" : "") : " · 💎 " + t.price) + "</button>";
+           }).join("") + '<button class="pow-swatch' + (st.theme === "" ? " on" : "") + '" data-theme="">Лісова · безкоштовно</button></div>' +
+           '<div class="muted" style="font-size:11.5px;font-weight:800;margin:10px 0 6px">Емблема на золоті картки — 25 💎</div>' +
+           '<div class="pow-theme">' + embs.map(function (e) {
+             return '<button class="pow-swatch' + (e.on ? " on" : "") + (e.owned ? "" : " locked") + '" data-emblem="' + e.id + '">' +
+                    e.ico + (e.owned ? (e.on ? " · обрано" : "") : " · 💎 " + e.price) + "</button>";
+           }).join("") + "</div>";
+    }
+    return h + "</div>";
+  }
+
+  function loadP() { return Game.load(); }
+
+  function closeModal(el) { if (el && el.parentNode) { el.parentNode.removeChild(el); } }
+  function openModal(build) {
+    var m = document.createElement("div");
+    m.className = "modal";
+    var card = document.createElement("div");
+    card.className = "modal-card";
+    card.style.textAlign = "left";
+    m.appendChild(card);
+    document.body.appendChild(m);
+    m.addEventListener("click", function (e) { if (e.target === m) { closeModal(m); } });
+    build(card, m);
+    return m;
+  }
+
+  function openLeague(i) {
+    var a = Game.leagueAlbum()[i];
+    if (!a) { return; }
+    var p = Game.load();
+    openModal(function (box, m) {
+      box.innerHTML = '<div class="modal-kicker">Ліга · ' + a.need + " XP</div><h2>" + Game.esc(a.name) + "</h2>" +
+        '<div class="lg-city" style="background-image:linear-gradient(180deg,rgba(18,14,11,.05),rgba(18,14,11,.55)),url(\'' +
+        a.city + "')\"></div>" +
+        '<div class="modal-sub">' + (a.reached ? "Уже твоя — листівка безкоштовна" :
+          (a.owned ? "Листівка в альбомі" : "Тобі " + p.xp + " XP · лишилось " + Math.max(0, a.need - p.xp) + " XP")) + "</div>" +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        (!a.reached && !a.owned ? '<button class="btn blue" id="lgBuy" style="flex:1">💎 ' + a.price + " · купити листівку</button>" : "") +
+        '<button class="btn ghost" id="lgClose" style="flex:1">Закрити</button></div>';
+      box.querySelector("#lgClose").addEventListener("click", function () { closeModal(m); });
+      var buy = box.querySelector("#lgBuy");
+      if (buy) {
+        buy.addEventListener("click", function () {
+          var r = Game.buyLeagueCard(i);
+          if (r.error === "gems") { Game.toast("Не вистачає кристалів — треба " + a.price); return; }
+          if (r.error) { Game.toast("Не вийшло"); return; }
+          Game.toast("🏙️ Листівка «" + a.name + "» у альбомі");
+          closeModal(m); refreshAll();
+        });
+      }
+    });
+  }
+
+  function openPicker(kind) {
+    openModal(function (box, m) {
+      var items = kind === "theme" ? Game.themeList() : Game.emblemList();
+      box.innerHTML = '<div class="modal-kicker">Колекція</div><h2>' +
+        (kind === "theme" ? "Тема стежки" : "Емблема на картку") + "</h2>" +
+        '<div class="modal-sub">Купуй раз — користуйся вільно</div><div class="pow-theme">' +
+        items.map(function (t) {
+          return '<button class="pow-swatch' + (t.on ? " on" : "") + (t.owned ? "" : " locked") +
+                 '" data-set="' + kind + ":" + t.id + '">' + (t.ico || "") + " " +
+                 (t.name || t.ico) + (t.owned ? (t.on ? " · обрано" : "") : " · 💎 " + t.price) + "</button>";
+        }).join("") + '<button class="pow-swatch" data-set="' + kind + ':off">Без</button></div>' +
+        '<button class="btn ghost" id="pkClose" style="margin-top:12px;width:100%">Закрити</button>';
+      box.querySelector("#pkClose").addEventListener("click", function () { closeModal(m); });
+      Array.prototype.forEach.call(box.querySelectorAll("[data-set]"), function (b) {
+        b.addEventListener("click", function () {
+          var parts = b.getAttribute("data-set").split(":");
+          var id = parts[1] === "off" ? "" : parts[1];
+          var r;
+          if (kind === "theme") {
+            r = !id ? Game.useTheme("") : (Game.themeList().filter(function (x) { return x.id === id; })[0].owned
+              ? Game.useTheme(id) : Game.buyTheme(id));
+          } else {
+            r = !id ? Game.useEmblem("") : (Game.emblemList().filter(function (x) { return x.id === id; })[0].owned
+              ? Game.useEmblem(id) : Game.buyEmblem(id));
+          }
+          if (r.error === "gems") { Game.toast("Не вистачає кристалів — треба " + (r.need || 50)); return; }
+          closeModal(m); Game.applyTheme(); refreshAll();
+          Game.toast(kind === "theme" ? "🌙 Тему застосовано" : "🏅 Емблему обрано");
+        });
+      });
+    });
+  }
+
+  var MODES_UA = { add: "додавання", sub: "віднімання", mul: "множення", div: "ділення",
+                   big: "великі числа", chain: "три дії", paren: "дужки", times: "двоцифрові", mix: "мішане" };
+
+  function powErr(r) {
+    var e = r && r.error;
+    if (e === "gems") { return "Не вистачає кристалів — треба " + (r.need || 0); }
+    if (e === "hearts") { return "Не вистачає сердець — треба " + (r.need || 0); }
+    if (e === "cap") { return "Запас уже повний"; }
+    if (e === "full") { return "Серця й так повні"; }
+    if (e === "active") { return "Мостик уже діє — лишилось " + mmss(r.left || 0); }
+    if (e === "nogate") { return "Наступного розділу немає — усе відкрито"; }
+    if (e === "already") { return "Уже куплено"; }
+    if (e === "early") { return "Спершу пройди половину розділу «" + (r.def ? "попереднього" : "") + "» — зараз " + r.pct + "%"; }
+    if (e === "wait") { return "Годинник відпочиває — ще " + mmss(r.left || 0); }
+    if (e === "boostcap") { return "Зілля вже на дві години — далі не подовжити"; }
+    if (e === "free") { return "Ця ліга вже твоя — безкоштовно"; }
+    return "Не вийшло";
+  }
+
+  function openDuel() {
+    var d = Game.duelStart();
+    if (d.error) { Game.toast("Не вистачає кристалів — треба 10 💎"); return; }
+    var qs = d.questions, i = 0, score = 0, left = 60, timer = null;
+    openModal(function (box, m) {
+      function finish() {
+        if (timer) { clearInterval(timer); timer = null; }
+        var r = Game.duelFinish(score);
+        box.innerHTML = '<div class="modal-kicker">Дуель завершено</div><h2>' + score + " із 5</h2>" +
+          '<div class="modal-sub">' + (r.win ? "Твоя виплата: +" + r.win + " 💎" :
+            "Виплати немає — 3 правильні дають +25 💎") + "</div>" +
+          '<button class="btn blue" id="dClose" style="width:100%">Гаразд' + (r.win ? " · 💎 " + r.gems : "") + "</button>";
+        box.querySelector("#dClose").addEventListener("click", function () { closeModal(m); refreshAll(); });
+        refreshAll();
+      }
+      function draw() {
+        if (i >= qs.length) { finish(); return; }
+        box.innerHTML = '<div class="modal-kicker">Дуель з Тімком</div><h2>' + (i + 1) + " / 5</h2>" +
+          '<div class="modal-sub" id="dsub">⏱ ' + left + " с · правильних: " + score + "</div>" +
+          '<div class="duel-q">' + qs[i].q + "</div>" +
+          '<input class="duel-in" id="dq" inputmode="numeric" autocomplete="off">' +
+          '<div class="duel-fb" id="dfb"></div>' +
+          '<div style="display:flex;gap:8px;margin-top:10px">' +
+          '<button class="btn blue" id="dok" style="flex:1">Перевірити</button>' +
+          '<button class="btn ghost" id="dskip" style="flex:1">Пропустити</button></div>';
+        var inp = box.querySelector("#dq");
+        var fb = box.querySelector("#dfb");
+        try { inp.focus(); } catch (e) {}
+        function next() { i += 1; draw(); }
+        box.querySelector("#dok").addEventListener("click", function () {
+          var v = String(inp.value || "").trim().replace(",", ".");
+          if (v === "") { return; }
+          if (Number(v) === qs[i].a) {
+            score += 1; fb.style.color = "#9ccc65"; fb.textContent = "Правильно ✅";
+          } else {
+            fb.style.color = "#ff8a7a"; fb.textContent = "Ні — правильно " + qs[i].a;
+          }
+          box.querySelector("#dok").disabled = true;
+          setTimeout(next, 520);
+        });
+        inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { box.querySelector("#dok").click(); } });
+        box.querySelector("#dskip").addEventListener("click", next);
+      }
+      timer = setInterval(function () {
+        left -= 1;
+        var el = box.querySelector("#dsub");
+        if (left <= 0) { finish(); return; }
+        if (el) { el.textContent = "⏱ " + left + " с · правильних: " + score; }
+      }, 1000);
+      draw();
+    });
+  }
+
+  function openTrial3() {
+    var t = Game.trialStart();
+    if (t.error) { Game.toast("Не вистачає кристалів — треба 6 💎"); return; }
+    var items = t.items, i = 0, done = 0;
+    openModal(function (box, m) {
+      function draw() {
+        if (i >= items.length) { finish(); return; }
+        var it = items[i];
+        box.innerHTML = '<div class="modal-kicker">Трійка на розбір · ' + (MODES_UA[t.mode] || t.mode) + "</div>" +
+          "<h2>" + (i + 1) + " / 3</h2>" +
+          '<div class="duel-q">' + it.q + "</div>" +
+          '<input class="duel-in" id="tq" inputmode="numeric" autocomplete="off">' +
+          '<div class="duel-fb" id="tfb"></div>' +
+          '<div style="display:flex;gap:8px;margin-top:10px">' +
+          '<button class="btn blue" id="tok" style="flex:1">Перевірити</button>' +
+          '<button class="btn ghost" id="tskip" style="flex:1">Показати</button></div>';
+        var inp = box.querySelector("#tq"), fb = box.querySelector("#tfb");
+        try { inp.focus(); } catch (e) {}
+        var shown = false;
+        function showAnswer() {
+          shown = true;
+          fb.style.color = "#ffd166";
+          fb.textContent = "Відповідь: " + it.a + ". " + it.hint;
+          box.querySelector("#tskip").textContent = "Далі →";
+        }
+        box.querySelector("#tok").addEventListener("click", function () {
+          var v = String(inp.value || "").trim();
+          if (v === "") { return; }
+          if (Number(v) === it.a) {
+            if (!shown) { done += 1; }
+            fb.style.color = "#9ccc65"; fb.textContent = "Правильно ✅";
+            box.querySelector("#tok").disabled = true;
+            setTimeout(function () { i += 1; draw(); }, 450);
+          } else { showAnswer(); }
+        });
+        box.querySelector("#tskip").addEventListener("click", function () {
+          if (shown) { i += 1; draw(); } else { showAnswer(); }
+        });
+        inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { box.querySelector("#tok").click(); } });
+      }
+      function finish() {
+        box.innerHTML = '<div class="modal-kicker">Розбір завершено</div><h2>' + done + " із 3 сам</h2>" +
+          '<div class="modal-sub">' + (done === 3 ? "Ось так! Тепер це не слабке місце 💪" :
+            "Схожі задачі будуть у тренуванні — повтори ще раз.") + "</div>" +
+          '<button class="btn blue" id="tClose" style="width:100%">До профілю</button>';
+        box.querySelector("#tClose").addEventListener("click", function () { closeModal(m); refreshAll(); });
+      }
+      draw();
+    });
+  }
+
+  function refreshAll() {
+    render();
+    Game.renderSidebar("profile");
+    var hud = document.getElementById("hud");
+    if (hud) { hud.innerHTML = Game.hudHTML(); }
+  }
+
+  function bindPowers() {
+    var card = document.getElementById("powersCard");
+    if (!card) { return; }
+    card.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-pcat],[data-pow],[data-act],[data-pick],[data-theme],[data-emblem]");
+      if (!b) { return; }
+      if (b.hasAttribute("data-pcat")) {
+        powCat = b.getAttribute("data-pcat"); render(); return;
+      }
+      if (b.hasAttribute("data-pick")) { openPicker(b.getAttribute("data-pick")); return; }
+      if (b.hasAttribute("data-theme")) {
+        var id = b.getAttribute("data-theme");
+        var r = !id ? Game.useTheme("") : (Game.themeList().filter(function (x) { return x.id === id; })[0].owned
+          ? Game.useTheme(id) : Game.buyTheme(id));
+        if (r.error) { Game.toast(powErr(r)); return; }
+        Game.applyTheme(); refreshAll(); Game.toast("🌙 Тему змінено"); return;
+      }
+      if (b.hasAttribute("data-emblem")) {
+        var ide = b.getAttribute("data-emblem");
+        var re = Game.emblemList().filter(function (x) { return x.id === ide; })[0].owned
+          ? Game.useEmblem(ide) : Game.buyEmblem(ide);
+        if (re.error) { Game.toast(powErr(re)); return; }
+        refreshAll(); Game.toast("🏅 Емблему обрано"); return;
+      }
+      if (b.hasAttribute("data-act")) {
+        var act = b.getAttribute("data-act");
+        if (act === "league") { openLeague(+b.getAttribute("data-i")); return; }
+        if (act === "album") {
+          var ra = Game.buyAlbum();
+          if (ra.error) { Game.toast(powErr(ra)); return; }
+          Game.toast("📚 Альбом ліг зібрано"); refreshAll(); return;
+        }
+        if (act === "duel") { openDuel(); return; }
+        if (act === "trial3") { openTrial3(); return; }
+        return;
+      }
+      if (b.hasAttribute("data-pow")) {
+        if (b.disabled) { return; }
+        var rp = Game.buyPower(b.getAttribute("data-pow"), b.getAttribute("data-pay"));
+        if (rp.error) { Game.toast(powErr(rp)); return; }
+        Game.toast(rp.msg || "Готово");
+        refreshAll();
+      }
+    });
   }
 
   function render() {
@@ -139,7 +506,8 @@
         : '<div class="muted" style="font-size:13px;font-weight:700">Порожньо. Розвʼяжи задачу з першої спроби — ' +
           'отримаєш золоту картку 🥇</div>') + "</div>";
 
-    html += '</div>' + albHtml + '<div class="card" style="margin-bottom:18px"><h3>Слабкі місця <span class="more">для тата</span></h3>' +
+    html += '</div>' + albHtml + powersHTML() +
+            '<div class="card" style="margin-bottom:18px"><h3>Слабкі місця <span class="more">для тата</span></h3>' +
             weakHtml + '</div>' +
 
       '<div class="card" style="margin-bottom:18px"><h3>Крамниця аватарів <span class="more">💎 ' +
@@ -166,6 +534,7 @@
       '</div>';
 
     host.innerHTML = html;
+    bindPowers();
 
     Array.prototype.forEach.call(document.querySelectorAll("[data-avatar]"), function (b) {
       b.addEventListener("click", function () {

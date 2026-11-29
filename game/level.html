@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Урок — Тімолінго</title>
-<link rel="stylesheet" href="game.css?v=20261125k">
+<link rel="stylesheet" href="game.css?v=20261129s2">
 <style>
   /* картка-нагорода летить у Альбом одразу після правильної відповіді */
   .card-drop { position:fixed; left:50%; top:62%; transform:translateX(-50%); z-index:60;
@@ -95,7 +95,7 @@
 <div class="toast" id="toast"></div>
 <script src="train_bank.js?v=20261129d"></script>
 <script src="tasks.js?v=20261127f"></script>
-<script src="game.js?v=20261129g"></script>
+<script src="game.js?v=20261129s2"></script>
 <script>
 (function () {
   Game.renderSidebar("learn");
@@ -171,12 +171,14 @@
   var p0 = Game.load();
   var lessonReward = null;                       /* нагорода за цю одну задачу */
   var repeatFlag = Game.isRepeat(p0, task.id);   /* мітка 🔁 «повторити завтра» */
+  var trial = Game.trialMode(task.id);           /* 🌉 пробний урок із мостика */
   document.title = task.title + " — Тімолінго";
   var hud = document.getElementById("hud");
   if (hud) { hud.innerHTML = Game.hudHTML(); }
 
   host.innerHTML =
     '<div class="lesson-kicker">' + (sec ? "Розділ " + (sec.index + 1) + " · " + Game.esc(sec.title) : "Урок") + '</div>' +
+    (trial ? '<div class="sec-gate" style="margin:0 0 12px">🌉 Пробний урок із мостика — нагороди не рахуються, серця не витрачаються</div>' : '') +
     '<h1>' + Game.esc(task.title) + '</h1>' +
     '<p class="task">' + Game.esc(task.text) + '</p>' +
     (task.img
@@ -420,6 +422,13 @@
     disableStage();
     if (btnEl) { btnEl.classList.add("ok"); }
     playDing();
+    if (trial) {                        /* 🌉 проба: без кристалів, карток і XP */
+      attempts++;
+      msg("Пробний урок: правильно! 🌉 Нагороди не рахуються.");
+      revealAnswer(true);
+      advance();
+      return;
+    }
     var r = (btnEl || document.getElementById("manswer")).getBoundingClientRect();
     confetti(r.left + r.width / 2, r.top + r.height / 2);
     Game.clearMistake(task.text);
@@ -439,13 +448,16 @@
 
   function wrongMain(b) {
     attempts++;
-    wrongAny = true;
     if (b) { b.classList.add("bad"); b.disabled = true; }
     Game.markMistake(mode, { q: task.text, a: task.options[task.correct] });
-    var left = Game.loseLife();
+    if (trial) { msg("Ще раз 🙂 Це проба — серця не витрачаються.", true); return; }
+    var hit = Game.absorbMistake();      /* 🛡️ щит → серце, 🔄 друга думка → картка */
+    if (!hit.thought) { wrongAny = true; }
     syncHud();
-    if (left <= 0) { showOutOfLives(); }
-    else { msg("Спробуй ще 🙂 ❤️ " + left, true); }
+    if (hit.shield) { msg("🛡️ Щит витримав удар — ❤️ " + hit.lives + ", щитів лишилось " + hit.shields, true); return; }
+    if (hit.thought) { msg("🔄 Друга думка: картка 🥇 ще твоя · ❤️ " + hit.lives, true); return; }
+    if (hit.lives <= 0) { showOutOfLives(); }
+    else { msg("Спробуй ще 🙂 ❤️ " + hit.lives, true); }
   }
 
   function buildMainOptions(host, gotAssist) {
@@ -750,12 +762,12 @@
         box.className = "kanswer ok";
         playDing();
         if (st.again) { Game.clearMistake(st.q); }
-        Game.addGems(3);
+        if (!trial) { Game.addGems(3); }
         syncHud();
-        msg("Правильно! +1 крок · +3 💎");
+        msg(trial ? "Правильно! 🌉 (проба — без кристалів)" : "Правильно! +1 крок · +3 💎");
         advance();
       } else {
-        wrongAny = true;
+        if (!trial) { wrongAny = true; }
         box.className = "kanswer bad";
         Game.markMistake(mode, st);
         msg("Правильна відповідь: " + Game.esc(st.a), true);
@@ -772,6 +784,19 @@
 
   function finishLesson() {
     disableStage();
+    if (trial) {                       /* 🌉 проба нового розділу: прогрес не пишеться */
+      msg("🌉 Пробу завершено — нагороди не рахуються");
+      document.getElementById("stage").innerHTML =
+        '<div class="lesson-done"><div class="big">🌉</div><h2>Пробний урок</h2>' +
+        '<div class="muted" style="font-weight:800">Ти побачив, що там далі. Справжній прогрес — ' +
+        'коли розділ відкриється за 80% попередніх.</div></div>';
+      revealAnswer(false);
+      var nxt = document.getElementById("next");
+      nxt.href = "index.html";
+      nxt.textContent = "До карти →";
+      nxt.style.display = "inline-flex";
+      return;
+    }
     var perfect = !wrongAny;
     var seconds = Math.round((Date.now() - started) / 1000);
     var reward = Game.awardLesson(task.id, perfect, seconds, { reward: lessonReward });
