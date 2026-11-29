@@ -22,7 +22,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261127f"></script>
 <script src="avatars.js?v=20261125k"></script>
-<script src="game.js?v=20261129c"></script>
+<script src="game.js?v=20261129d"></script>
 <script>
 (function () {
   Game.renderSidebar("board");
@@ -44,17 +44,17 @@
     var lb = Game.weekLeaderboard(p);
     var host = document.getElementById("board");
 
-    var cityFile = lg.cur.city.replace(/[?#].*$/, "").replace(/\.(png|webp)$/, "") + "_board.webp";
+    var cityFile = Game.cityFile(lg.cur, "board");
     var scene = document.getElementById("leagueScene");
     if (scene) {
       scene.style.backgroundImage = 'linear-gradient(180deg, rgba(18,14,11,.12), rgba(18,14,11,.90)), url("' +
-        cityFile + '?v=20261125k")';
+        cityFile + '")';
       scene.innerHTML = '<div class="ls-kicker">Казкове місто</div><h1>' + lg.cur.name + ' ліга</h1>' +
         '<div class="ls-sub">Ваш герб і ваше місто цього тижня</div>';
     }
     var pageCity = document.getElementById("pageCity");
     if (pageCity) {
-      pageCity.style.backgroundImage = 'url("' + cityFile + '?v=20261125k")';
+      pageCity.style.backgroundImage = 'url("' + cityFile + '")';
     }
 
     var html = '<div class="sec-head purple"><div class="sh-emoji"><img class="league-crest" src="' +

@@ -881,6 +881,18 @@
     var pct = next ? Math.min(1, (total - cur.need) / (next.need - cur.need)) : 1;
     return { index: li, cur: cur, next: next, pct: pct, total: total };
   }
+  /* Святкова зима: грудень–лютий. */
+  function isWinterSeason() {
+    var m = new Date().getMonth(); /* 0=січень, 11=грудень */
+    return m === 0 || m === 11;
+  }
+  function cityFile(lg, suffix) {
+    var base = lg.city.replace(/[?#].*$/, "").replace(/\.(png|webp)$/, "");
+    var id = base.replace(/^art\/city_/, "").replace(/_newyear$/, "");
+    if (isWinterSeason() || lg.winter) { base = "art/city_" + id + "_winter"; }
+    if (suffix) { base += "_" + suffix; }
+    return base + ".webp?v=20261129d";
+  }
   function weekLeaderboard(p) {
     /* суперники стабільні в межах тижня: сіяні від дати понеділка */
     var seed = 0;
@@ -954,7 +966,7 @@
     if (!host) { return; }
     var p = load();
     var lg = leagueOf(p);
-    document.body.classList.toggle("winter-league", !!lg.cur.winter);
+    document.body.classList.toggle("winter-league", !!lg.cur.winter || isWinterSeason());
     var html = '<a class="logo" href="index.html">Тімолінго</a>';
     html += '<nav class="nav">';
     NAV.forEach(function (n) {
@@ -1036,6 +1048,7 @@
     trainReady: trainReady, trainLeft: trainLeft, trainMark: trainMark,
     BOOST_MS: BOOST_MS, boostLeft: boostLeft, boostMul: boostMul, addBoost: addBoost,
     quests: quests, claimQuest: claimQuest, leagueOf: leagueOf, weekLeaderboard: weekLeaderboard,
+    isWinterSeason: isWinterSeason, cityFile: cityFile,
     achievements: achievements, renderSidebar: renderSidebar,
     taskOfDay: taskOfDay, claimTaskOfDay: claimTaskOfDay,
     dailyChestState: dailyChestState, openDailyChest: openDailyChest, hudHTML: hudHTML, syncHud: syncHud,

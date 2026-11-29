@@ -20,7 +20,7 @@
 
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261127f"></script>
-<script src="game.js?v=20261129c"></script>
+<script src="game.js?v=20261129d"></script>
 <script>
 (function () {
   Game.renderSidebar("quests");
@@ -29,8 +29,8 @@
     var lg = Game.leagueOf(Game.load());
     var city = document.getElementById("pageCity");
     if (city) {
-      var cityFile = lg.cur.city.replace(/[?#].*$/, "").replace(/\.(png|webp)$/, "") + "_quests.webp";
-      city.style.backgroundImage = 'url("' + cityFile + '?v=20261125k")';
+      var cityFile = Game.cityFile(lg.cur, "quests");
+      city.style.backgroundImage = 'url("' + cityFile + '")';
     }
   })();
 
