@@ -24,6 +24,14 @@
          font: 900 22px inherit; color: #3c3c3c; padding: 12px 0; cursor: pointer; }
   .key:active { transform: translateY(2px); border-bottom-width: 2px; }
   .key.wide { grid-column: span 1; }
+  .step-row { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:8px 0 12px; }
+  .step-cell { border:3px solid #e5e5e5; border-radius:12px; background:#fafafa; padding:8px 12px;
+               cursor:pointer; display:flex; align-items:center; gap:6px; font:900 18px inherit; color:#777; }
+  .step-cell .sv { color:#1cb0f6; min-width:24px; text-align:center; }
+  .step-cell.on { border-color:#1cb0f6; background:#ddf4ff; }
+  .step-cell.ok { border-color:#58cc02; background:#f0fff0; color:#3f8000; }
+  .step-cell.ok .sv { color:#3f8000; }
+  .step-cell.bad { border-color:#ff4b4b; background:#fff5f5; }
   .cmp-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 420px; margin: 6px auto; }
   .cmp-btn { border: 2px solid #e5e5e5; border-bottom-width: 4px; background: #fff; border-radius: 14px;
              padding: 18px 0; font: 900 30px inherit; cursor: pointer; }
@@ -67,7 +75,7 @@
 </main>
 
 <div class="toast" id="toast"></div>
-<script src="train_bank.js?v=20261127e"></script>
+<script src="train_bank.js?v=20261129a"></script>
 <script src="train_bank_brackets.js?v=20261127e"></script>
 <script src="game.js?v=20261129c"></script>
 <script>
@@ -301,6 +309,57 @@
     row.appendChild(optB);
   }
 
+  /* ---------- «Три дії»: клітинки проміжних результатів ---------- */
+  var stepsCur = [], stepVals = [], stepTarget = -1;
+  function stepsOf(q) {
+    var toks = q.split("=")[0].replace(/×|•/g, "·").replace(/÷/g, ":").split(/\s+/).filter(Boolean);
+    var nums = [], ops = [];
+    for (var i = 0; i < toks.length; i++) {
+      if (i % 2 === 0) { nums.push(parseInt(toks[i], 10)); } else { ops.push(toks[i]); }
+    }
+    if (nums.some(isNaN)) { return []; }
+    var steps = [], termVals = [nums[0]], pm = [];
+    for (var j = 0; j < ops.length; j++) {
+      if (ops[j] === "·" || ops[j] === ":") {
+        var a = termVals[termVals.length - 1], b = nums[j + 1];
+        var v = ops[j] === "·" ? a * b : (b !== 0 ? a / b : NaN);
+        steps.push({ expr: a + " " + ops[j] + " " + b, val: v });
+        termVals[termVals.length - 1] = v;
+      } else { pm.push(ops[j]); termVals.push(nums[j + 1]); }
+    }
+    var acc = termVals[0];
+    for (var k = 0; k < pm.length; k++) {
+      var t = termVals[k + 1];
+      var vv = pm[k] === "+" ? acc + t : acc - t;
+      steps.push({ expr: acc + " " + pm[k] + " " + t, val: vv });
+      acc = vv;
+    }
+    return steps;
+  }
+  function focusNextStep() {
+    stepTarget = -1;
+    for (var i = 0; i < stepsCur.length; i++) {
+      var c = document.querySelector('.step-cell[data-s="' + i + '"]');
+      if (c && !c.classList.contains("ok")) { c.classList.add("on"); stepTarget = i; return; }
+    }
+  }
+  function stepInput(v) {
+    if (stepTarget < 0 || stepTarget >= stepsCur.length) { return; }
+    var s = stepsCur[stepTarget];
+    var cell = document.querySelector('.step-cell[data-s="' + stepTarget + '"]');
+    if (!cell) { return; }
+    if (v === "back") { stepVals[stepTarget] = stepVals[stepTarget].slice(0, -1); }
+    else if (stepVals[stepTarget].length < 4) { stepVals[stepTarget] += v; }
+    var curVal = stepVals[stepTarget];
+    cell.querySelector(".sv").innerHTML = curVal || "&nbsp;";
+    if (parseInt(curVal, 10) === s.val) {
+      cell.classList.remove("on"); cell.classList.remove("bad"); cell.classList.add("ok");
+      focusNextStep();
+    } else if (curVal.length > String(s.val).length) {
+      cell.classList.add("bad");
+    } else { cell.classList.remove("bad"); }
+  }
+
   function renderQuestion() {
     var host = document.getElementById("train");
     answered = false; typed = "";
@@ -336,10 +395,21 @@
         });
       });
     } else {
+      stepsCur = (cur.q.indexOf("(") < 0) ? stepsOf(cur.q) : [];
+      stepVals = stepsCur.map(function () { return ""; });
+      stepTarget = -1;
+      var stepHTML = "";
+      if (stepsCur.length > 1) {
+        stepHTML = '<div class="step-row">' + stepsCur.slice(0, stepsCur.length - 1).map(function (s, i) {
+          return '<div class="step-cell" data-s="' + i + '"><span class="se">' + esc(s.expr) +
+                 ' =</span><b class="sv">&nbsp;</b></div>';
+        }).join("") + '</div>';
+      }
       host.innerHTML = '<div class="train-card">' +
         '<div class="round-bar"><i id="roundBar" style="width:' + Math.round(idx / Math.max(1, queue.length) * 100) + '%"></i></div>' +
         '<div class="muted" style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:1px">' +
         'Обчисли · ' + (idx + 1) + ' з ' + queue.length + '</div>' +
+        stepHTML +
         '<div class="qbig">' + esc(cur.q) + (cur.q.indexOf("=") > -1 ? "" : '<span class="eq">=</span>') + '</div>' +
         '<div id="answerZone">' +
         '<div class="answer" id="answer">' + (typed || "&nbsp;") + '</div>' +
@@ -351,14 +421,25 @@
         '</div>' +
         '<div class="assist" id="assist"></div>' +
         '<div class="feedback" id="fb"></div>' +
-        '<div class="hint">Введи відповідь і натисни ✓ (або Enter)</div>' +
+        '<div class="hint">' + (stepHTML ? "Клікни клітинку проміжної дії, впиши результат — він стане зелений. Потім введи відповідь і ✓"
+                                         : "Введи відповідь і натисни ✓ (або Enter)") + '</div>' +
         '</div>';
       document.getElementById("answer").innerHTML = typed || "&nbsp;";
+      Array.prototype.forEach.call(host.querySelectorAll(".step-cell"), function (c) {
+        c.addEventListener("click", function () {
+          if (c.classList.contains("ok")) { return; }
+          Array.prototype.forEach.call(host.querySelectorAll(".step-cell"), function (x) {
+            x.classList.toggle("on", x === c);
+          });
+          stepTarget = parseInt(c.getAttribute("data-s"), 10);
+        });
+      });
       Array.prototype.forEach.call(host.querySelectorAll(".key"), function (k) {
         k.addEventListener("click", function () {
           var v = k.getAttribute("data-k");
+          if (v === "ok") { submit(); return; }
+          if (stepTarget >= 0) { stepInput(v); return; }
           if (v === "back") { typed = typed.slice(0, -1); }
-          else if (v === "ok") { submit(); return; }
           else if (typed.length < 4) { typed += v; }
           var a = document.getElementById("answer");
           a.textContent = typed || " ";
@@ -490,6 +571,8 @@
 
   document.addEventListener("keydown", function (e) {
     if (mode === "cmp") { return; }
+    if (stepTarget >= 0 && (e.key >= "0" && e.key <= "9")) { stepInput(e.key); e.preventDefault(); return; }
+    if (stepTarget >= 0 && e.key === "Backspace") { stepInput("back"); e.preventDefault(); return; }
     if (e.key >= "0" && e.key <= "9") {
       if (typed.length < 4) { typed += e.key; }
       var a = document.getElementById("answer");
