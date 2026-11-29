@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Урок — Тімолінго</title>
-<link rel="stylesheet" href="game.css?v=20261129s2">
+<link rel="stylesheet" href="game.css?v=20261129s3">
 <style>
   /* картка-нагорода летить у Альбом одразу після правильної відповіді */
   .card-drop { position:fixed; left:50%; top:62%; transform:translateX(-50%); z-index:60;
@@ -95,7 +95,7 @@
 <div class="toast" id="toast"></div>
 <script src="train_bank.js?v=20261129d"></script>
 <script src="tasks.js?v=20261127f"></script>
-<script src="game.js?v=20261129s2"></script>
+<script src="game.js?v=20261129s3"></script>
 <script>
 (function () {
   Game.renderSidebar("learn");
@@ -292,6 +292,13 @@
     }
     function charge() {
       var p = Game.load();
+      var fr = Game.helperFree("hint");
+      if (fr) {
+        bought = true;
+        b.innerHTML = "🔊 Повторити підказку";
+        Game.toast("💡 " + fr.n + ": підказка безкоштовна");
+        return true;
+      }
       if (p.gems < 2) { Game.toast("Не вистачає кристалів 💎 Розвʼяжи задачу з першої спроби — там найбільше 💎"); return false; }
       Game.addGems(-2); bought = true;
       Game.syncHud();
@@ -454,7 +461,12 @@
     var hit = Game.absorbMistake();      /* 🛡️ щит → серце, 🔄 друга думка → картка */
     if (!hit.thought) { wrongAny = true; }
     syncHud();
-    if (hit.shield) { msg("🛡️ Щит витримав удар — ❤️ " + hit.lives + ", щитів лишилось " + hit.shields, true); return; }
+    if (hit.shield) {
+      msg(hit.helper ? "🛡️ " + hit.helper + " підставив щит — ❤️ " + hit.lives + " ціле"
+                     : "🛡️ Щит витримав удар — ❤️ " + hit.lives + ", щитів лишилось " + hit.shields, true);
+      return;
+    }
+    if (hit.rescue) { msg("❤️ " + hit.rescue + " врятував останнє серце!", true); return; }
     if (hit.thought) { msg("🔄 Друга думка: картка 🥇 ще твоя · ❤️ " + hit.lives, true); return; }
     if (hit.lives <= 0) { showOutOfLives(); }
     else { msg("Спробуй ще 🙂 ❤️ " + hit.lives, true); }
@@ -676,12 +688,14 @@
         b.addEventListener("click", function () {
           if (b.disabled) { return; }
           var p = Game.load();
-          if (p.gems < 3) { Game.toast("Не вистачає кристалів 💎 Без варіантів задача дає більше 💎"); return; }
-          Game.addGems(-3); assistSpent += 3; optsBought = true;
+          var fr = Game.helperFree("options");
+          if (!fr && p.gems < 3) { Game.toast("Не вистачає кристалів 💎 Без варіантів задача дає більше 💎"); return; }
+          if (!fr) { Game.addGems(-3); }
+          assistSpent += 3; optsBought = true;
           submitCurrent = null;
           typed = "";
           syncHud();
-          Game.toast("Варіанти відкрито · −3 💎");
+          Game.toast(fr ? "🎲 " + fr.n + ": варіанти безкоштовні" : "Варіанти відкрито · −3 💎");
           curBtns = buildMainOptions(zone, true);
           drawAssist();
         });
@@ -690,10 +704,12 @@
         b.addEventListener("click", function () {
           if (b.disabled) { return; }
           var p = Game.load();
-          if (p.gems < 2) { Game.toast("Не вистачає кристалів 💎"); return; }
-          Game.addGems(-2); assistSpent += 2; fiftyBought = true;
+          var fr = Game.helperFree("options");
+          if (!fr && p.gems < 2) { Game.toast("Не вистачає кристалів 💎"); return; }
+          if (!fr) { Game.addGems(-2); }
+          assistSpent += 2; fiftyBought = true;
           syncHud();
-          Game.toast("50:50 · −2 💎");
+          Game.toast(fr ? "✂️ " + fr.n + ": 50:50 безкоштовно" : "50:50 · −2 💎");
           var wrong = curBtns.filter(function (x) { return !x.ok && document.body.contains(x.b); });
           for (var i = wrong.length - 1; i > 0; i--) {
             var j = Math.floor(Math.random() * (i + 1));

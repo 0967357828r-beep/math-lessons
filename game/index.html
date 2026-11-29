@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Навчання — Тімолінго</title>
-<link rel="stylesheet" href="game.css?v=20261129s2">
+<link rel="stylesheet" href="game.css?v=20261129s3">
 <style>
 /* брама розділу — чому розділ закритий */
 .sec-gate { margin: -12px 0 14px; padding: 8px 12px; border-radius: 10px;
@@ -125,7 +125,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261127f"></script>
 <script src="avatars.js?v=20261125k"></script>
-<script src="game.js?v=20261129s2"></script>
+<script src="game.js?v=20261129s3"></script>
 <script>
 (function () {
   var p = Game.load();
@@ -299,6 +299,13 @@
       p.gems += 2; msg = "💎 У скрині +2 кристали";
     }
     Game.save(p);
+    var cg = Game.helperGem("chest");     /* Чак: +💎 зі скрині */
+    if (cg.amt) {
+      var p2 = Game.load();
+      p2.gems += cg.amt;
+      Game.save(p2);
+      msg += " · " + cg.name + " +" + cg.amt;
+    }
     render();
     Game.toast(msg);
   }

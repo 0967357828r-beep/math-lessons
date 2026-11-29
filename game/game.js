@@ -178,7 +178,7 @@
     p.weekStart = p.weekStart || mondayStr();
     p.profile = p.profile || {};
     p.profile.name = p.profile.name || "Тімчик";
-    p.profile.avatar = p.profile.avatar || "🐸";
+    p.profile.avatar = p.profile.avatar || AVATAR_BASE[0];   /* герой за замовчуванням — Тімко */
     if (!p.profile.baseAvatar || String(p.profile.baseAvatar).indexOf("art/avatar_") === 0) {
       p.profile.baseAvatar = String(p.profile.avatar).indexOf("art/avatar_") === 0 ? "🐸" : p.profile.avatar;
     }
@@ -219,6 +219,8 @@
     p.trainAt = p.trainAt || {};
     p.boostUntil = p.boostUntil || 0;
     powersOf(p);                    /* суперсили: дефолти стану в профілі */
+    p.hUse = p.hUse || {};
+    squadOf(p);                     /* загін: 3 слоти, тільки куплені персонажі */
     p.bestCombo = p.bestCombo || 0;
     /* повертаємо комбо x3, якщо воно зникло після оновлення */
     if (p.combo === 0 && p.bestCombo >= 3 && !p.comboRestored) {
@@ -251,21 +253,45 @@
     if (typeof p.livesTs !== "number") { p.livesTs = Date.now(); }
     if (p.lives >= MAX_LIVES) { p.livesTs = Date.now(); }
     else {
-      var lr = Math.floor((Date.now() - p.livesTs) / LIFE_REGEN_MS);
-      if (lr > 0) { p.lives = Math.min(MAX_LIVES, p.lives + lr); p.livesTs += lr * LIFE_REGEN_MS; }
+      var regenMs = LIFE_REGEN_MS;
+      var rg = helperBest(p, "regen");
+      if (rg) { regenMs = rg.f.min * 60000; }
+      var lr = Math.floor((Date.now() - p.livesTs) / regenMs);
+      if (lr > 0) { p.lives = Math.min(MAX_LIVES, p.lives + lr); p.livesTs += lr * regenMs; }
     }
     if (p.livesDate !== todayStr()) {
       p.livesDate = todayStr();
       if (p.lives < LIFE_DAY_MIN) { p.lives = LIFE_DAY_MIN; p.livesTs = Date.now(); }
     }
+    /* 💚 помічник із серцем: +1 ❤️ раз на день, коли є втрати */
+    if (p.lives < MAX_LIVES) {
+      var hb = helperBest(p, "heart");
+      if (hb && quotaLeftP(p, hb.h.f, "heart", hb.f.per || "day", hb.f.n || 1) > 0) {
+        p.lives += 1;
+        useQuotaP(p, hb.h.f, "heart", hb.f.per || "day", hb.f.n || 1);
+        p.heartBy = hb.h.n;
+        save(p);
+      }
+    }
     if (p.weekStart !== mondayStr()) { p.weekXp = 0; p.weekStart = mondayStr(); }
     var t = todayStr();
     /* ❄️ заморозка серії: рівно один пропущений день не рве серію */
-    if (p.powers.freezes > 0 && p.last && p.last === addDays(t, -2) && p.freezeFor !== t) {
-      p.powers.freezes -= 1;
-      p.last = addDays(t, -1);
-      p.freezeFor = t;
-      save(p);
+    if (p.last && p.last === addDays(t, -2) && p.freezeFor !== t) {
+      var freezeOk = false;
+      if (p.powers.freezes > 0) { p.powers.freezes -= 1; freezeOk = true; }
+      else {
+        var fb = helperBest(p, "freeze");
+        if (fb && quotaLeftP(p, fb.h.f, "freeze", fb.f.per || "week", fb.f.n || 1) > 0) {
+          useQuotaP(p, fb.h.f, "freeze", fb.f.per || "week", fb.f.n || 1);
+          p.freezeBy = fb.h.n;
+          freezeOk = true;
+        }
+      }
+      if (freezeOk) {
+        p.last = addDays(t, -1);
+        p.freezeFor = t;
+        save(p);
+      }
     }
     if (!p.stats.days[t]) { p.stats.days[t] = { lessons: 0, perfect: 0, sec: 0, xp: 0 }; }
     if (p.quests.date !== t) {
@@ -427,7 +453,16 @@
     var prev = p.levels[id] || { done: false, gems: 0 };
     var first = !prev.done;
     var wasRepeat = !!p.repeat[id];
-    var rw = opts.reward || taskReward(id, { first: perfect, assist: !!opts.assist, repeat: wasRepeat });
+    var repeatFree = false;
+    if (wasRepeat) {
+      var lb = helperBest(p, "learn", "repeat");
+      if (lb && quotaLeftP(p, lb.h.f, "learn:repeat", lb.f.per || "day", lb.f.n || 1) > 0) {
+        useQuotaP(p, lb.h.f, "learn:repeat", lb.f.per || "day", lb.f.n || 1);
+        repeatFree = true;
+      }
+    }
+    var rw = opts.reward || taskReward(id, { first: perfect, assist: !!opts.assist,
+                                             repeat: wasRepeat && !repeatFree });
     var gems = 0;                    /* 💎 за саму задачу додає winMain у level.html */
     p.levels[id] = { done: true, gems: Math.max(prev.gems || 0, perfect ? 2 : 0) };
     delete p.repeat[id];                              // урок пройдено — знімаємо мітку «повторити»
@@ -465,9 +500,11 @@
         p.stats.sectionsDone[s.id] = true;
         var cup = cupReward(s.ids.length);
         gems += cup;
+        gems += gemBonusP(p, "cup").amt;      /* Лейф / Олівія: +💎 до кубка */
         trophy = { title: s.title, emoji: s.emoji, reward: cup };
       }
     }
+    gems += gemBonusP(p, "lesson").amt;      /* Олеся / Стампі: +💎 за урок */
     p.gems += gems;
     if (p.last !== t) {
       p.streak = p.last === addDays(t, -1) ? p.streak + 1 : 1;
@@ -507,7 +544,14 @@
     var p = load();
     var rec = taskOfDay(p);
     var gain = 0;
-    if (rec.id === id && !rec.done) { rec.done = true; p.gems += TASK_OF_DAY_GEMS; gain = TASK_OF_DAY_GEMS; }
+    if (rec.id === id && !rec.done) {
+      rec.done = true;
+      p.gems += TASK_OF_DAY_GEMS;
+      gain = TASK_OF_DAY_GEMS;
+      var dg = gemBonusP(p, "daily");   /* Мер Тодстул: +2 💎 за задачу дня */
+      gain += dg.amt;
+      p.gems += dg.amt;
+    }
     save(p);
     return gain;
   }
@@ -554,6 +598,10 @@
     }
     p.practice.correct += correct ? 1 : 0;
     p.practice.wrong += correct ? 0 : 1;
+    if (correct) {
+      var gp = gemBonusP(p, "practice");   /* Матвій / Бреддок: 💎 за тренування */
+      if (gp.amt) { p.gems = (p.gems || 0) + gp.amt; }
+    }
     if (mode) { p.practice.byMode[mode] = (p.practice.byMode[mode] || 0) + (correct ? 1 : 0); }
     save(p);
     return xp;
@@ -640,6 +688,13 @@
   function markMistake(mode, item) {
     var p = load();
     if (!item || !item.q) { return; }
+    /* Медді / Соггі Джо: помилка не потрапляє у «слабкі місця» */
+    var lm = helperBest(p, "learn", "mistake") || helperBest(p, "learn", "practice");
+    if (lm && quotaLeftP(p, lm.h.f, "learn", lm.f.per || "day", lm.f.n || 1) > 0) {
+      useQuotaP(p, lm.h.f, "learn", lm.f.per || "day", lm.f.n || 1);
+      save(p);
+      return;
+    }
     p.mistakes = (p.mistakes || []).filter(function (m) { return m.q !== item.q; });
     p.mistakes.unshift({ mode: mode || "", q: String(item.q).slice(0, 240), a: String(item.a).slice(0, 120) });
     if (p.mistakes.length > 40) { p.mistakes.length = 40; }
@@ -709,7 +764,7 @@
     out.boostUntil = Math.max(0, Math.min(Number(raw.boostUntil) || 0, Date.now() + 24 * 3600 * 1000));
     out.profile = {};
     out.profile.name = String((raw.profile && raw.profile.name) || "Тімчик").replace(/<[^>]*>/g, "").slice(0, 20).trim() || "Тімчик";
-    var av = String((raw.profile && raw.profile.avatar) || "🐸");
+    var av = String((raw.profile && raw.profile.avatar) || AVATAR_BASE[0]);
     out.profile.avatar = (av.indexOf("/") > -1 && /^[a-zA-Z0-9_./\-]{1,80}$/.test(av)) ? av
                           : (/^[^<>"'\\]{1,8}$/.test(av) ? av : "🐸");
     var bav = String((raw.profile && raw.profile.baseAvatar) || "🐸");
@@ -799,6 +854,26 @@
     out.powers.emblem = out.powers.emblems[pw.emblem] ? pw.emblem : "";
     out.powers.hourglassAt = Math.max(0, Math.min(Number(pw.hourglassAt) || 0, Date.now()));
     out.freezeFor = date(pw.freezeFor, null);
+    /* загін друзів і квоти їхніх сил */
+    out.squad = [];
+    var sq = Array.isArray(raw.squad) ? raw.squad : [];
+    for (var qi = 0; qi < 3; qi++) {
+      var sqf = sq[qi];
+      out.squad.push((typeof sqf === "string" && sqf.indexOf("avatars/") === 0 &&
+                      out.ownedAvatars.indexOf(sqf) > -1) ? sqf : null);
+    }
+    out.hUse = {};
+    var hu = (raw.hUse && typeof raw.hUse === "object") ? raw.hUse : {};
+    Object.keys(hu).forEach(function (k) {
+      if (!/^[a-z0-9_\-]+:[a-z0-9:]+$/i.test(k) || k.length > 60) { return; }
+      var u = hu[k];
+      if (!u || typeof u !== "object") { return; }
+      var cu = { n: Math.round(num(u.n, 0, 0, 999)) };
+      ["d", "w", "m"].forEach(function (fld) {
+        if (typeof u[fld] === "string") { cu[fld] = u[fld].slice(0, 10); }
+      });
+      out.hUse[k] = cu;
+    });
 
     out.repeat = {};
     var rp = (raw.repeat && typeof raw.repeat === "object") ? raw.repeat : {};
@@ -824,12 +899,12 @@
   function trainReady(mode) {
     var p = load();
     var t = p.trainAt[mode] || 0;
-    return Date.now() - t >= TRAIN_COOLDOWN;
+    return Date.now() - t >= trainCooldownMs();
   }
   function trainLeft(mode) {
     var p = load();
     var t = p.trainAt[mode] || 0;
-    return Math.max(0, TRAIN_COOLDOWN - (Date.now() - t));
+    return Math.max(0, trainCooldownMs() - (Date.now() - t));
   }
   function trainMark(mode) {
     var p = load();
@@ -973,6 +1048,14 @@
     var w = powersOf(p);
     var useHearts = payWith === "hearts" && !!def.hearts;
     var price = useHearts ? def.hearts : def.gems;
+    var discBy = null;
+    if (!useHearts) {
+      var db = helperBest(p, "discount");
+      if (db && quotaLeftP(p, db.h.f, "discount", db.f.per || "week", db.f.n || 1) > 0) {
+        discBy = db.h;
+        price = Math.max(1, Math.round(price * (100 - (db.f.amt || 0)) / 100));
+      }
+    }
     var blk = gateBlocker(p);
     var target = blk ? blk.index + 1 : -1;
 
@@ -1012,7 +1095,7 @@
     else if (id === "freeze") { w.freezes = 1; msg = "❄️ Серію заморожено на один пропуск"; }
     else if (id === "heart") { p.lives = Math.min(MAX_LIVES, p.lives + 1); p.livesTs = Date.now(); msg = "❤️ +1 серце"; }
     else if (id === "bridge") {
-      w.bridgeSi = target; w.bridgeUntil = Date.now() + BRIDGE_MS;
+      w.bridgeSi = target; w.bridgeUntil = Date.now() + BRIDGE_MS + bridgeBonusMs();
       msg = "🌉 Розділ «" + SECTIONS[target].title + "» відчинено на 5 хвилин";
     }
     else if (id === "advance") { w.adv[target] = true; msg = "🔑 Розділ «" + SECTIONS[target].title + "» відкрито авансом"; }
@@ -1022,7 +1105,12 @@
       msg = "🧪 Зілля подовжено";
     }
     save(p);
-    return { ok: true, def: def, msg: msg, gems: p.gems, lives: p.lives };
+    if (discBy) {
+      useQuotaP(p, discBy.f, "discount", discBy.fx.per || "week", discBy.fx.n || 1);
+      save(p);
+      msg += " · 🎟️ " + discBy.n + " −" + (discBy.fx.amt || 0) + "%";
+    }
+    return { ok: true, def: def, msg: msg, gems: p.gems, lives: p.lives, price: price };
   }
 
   /* Альбом ліг: досягнуті — безкоштовні, решта по 6 💎 */
@@ -1110,6 +1198,12 @@
   /* Помилка в головній задачі: спершу щит (рятує серце), потім друга думка (рятує картку) */
   function absorbMistake() {
     var p = load(), w = powersOf(p);
+    var hs = helperBest(p, "shield");
+    if (hs && quotaLeftP(p, hs.h.f, "shield", hs.f.per || "day", hs.f.n || 1) > 0) {
+      useQuotaP(p, hs.h.f, "shield", hs.f.per || "day", hs.f.n || 1);
+      save(p);
+      return { shield: true, thought: false, helper: hs.h.n, lives: p.lives, shields: w.shields };
+    }
     if (w.shields > 0) {
       w.shields -= 1; save(p);
       return { shield: true, thought: false, lives: p.lives, shields: w.shields };
@@ -1118,6 +1212,15 @@
     if (w.thoughts > 0) {
       w.thoughts -= 1; save(p);
       return { shield: false, thought: true, lives: p.lives, thoughts: w.thoughts };
+    }
+    if (p.lives <= 0) {
+      var hr = helperBest(p, "rescue");
+      if (hr && quotaLeftP(p, hr.h.f, "rescue", hr.f.per || "day", hr.f.n || 1) > 0) {
+        useQuotaP(p, hr.h.f, "rescue", hr.f.per || "day", hr.f.n || 1);
+        p.lives = 1;
+        save(p);
+        return { shield: false, thought: false, rescue: hr.h.n, lives: 1 };
+      }
     }
     save(p);
     return { shield: false, thought: false, lives: p.lives };
@@ -1144,7 +1247,12 @@
     correct = Math.max(0, Math.min(5, Math.round(correct)));
     var p = load();
     var win = correct >= 5 ? 40 : correct >= 3 ? 25 : 0;
-    if (win) { p.gems += win; save(p); }
+    if (win) {
+      win += gemBonusP(p, "duel").amt;                 /* Воллі: +3 за перемогу */
+      if (correct >= 5) { win += gemBonusP(p, "duel5").amt; }  /* Грайм: +10 за 5/5 */
+      p.gems += win;
+    }
+    save(p);
     return { correct: correct, win: win, gems: load().gems };
   }
 
@@ -1194,6 +1302,252 @@
     p.gems -= 6; save(p);
     var mode = trialMode2();
     return { mode: mode, items: trialQuestions(mode), gems: p.gems };
+  }
+
+  /* ================= ЗАГІН ПОМІЧНИКІВ =================
+     Куплені персонажі — не просто аватарки: кожен дає свою силу.
+     У загоні 3 місця + герой; однакові родини ефектів не складаються. */
+  var HELPERS = [
+    { f: "avatars/boy-tymko.webp", n: "Тімко", r: "Жабеня-герой", d: "першим стрибає в пригоду і тягне друзів за собою",
+      s: "Перший крок", e: "+1 ❤️ щодня", fx: { t: "heart", amt: 1, per: "day", n: 1 } },
+    { f: "avatars/boy-petryk.webp", n: "Петрик", r: "Стрибунець", d: "не сидить на місці й швидко відновлюється",
+      s: "Пружні лапки", e: "серце вертається за 28 хв", fx: { t: "regen", min: 28 } },
+    { f: "avatars/boy-yarema.webp", n: "Ярема", r: "Коваль", d: "латає обладунок навіть під дощем",
+      s: "Латка", e: "безкоштовний щит щодня", fx: { t: "shield", per: "day", n: 1 } },
+    { f: "avatars/boy-danylo.webp", n: "Данило", r: "Вартовий", d: "стоїть на стіні й не дає вогню згаснути",
+      s: "Варта", e: "серія не згорає раз на тиждень", fx: { t: "freeze", per: "week", n: 1 } },
+    { f: "avatars/anne-boonchuy.webp", n: "Енн", r: "Серце загону", d: "вірить у друзів навіть коли всі здались",
+      s: "Сила дружби", e: "рятує, коли серце останнє", fx: { t: "rescue", per: "day", n: 1 } },
+    { f: "avatars/sasha-waybright.webp", n: "Саша", r: "Ватажок", d: "домовляється навіть із жабами-розбійниками",
+      s: "Перемовини", e: "безкоштовне 50:50 щодня", fx: { t: "options", per: "day", n: 1 } },
+    { f: "avatars/marcy-wu.webp", n: "Марсі", r: "Стратег", d: "бачить задачу на три кроки вперед",
+      s: "План", e: "безкоштовна підказка щодня", fx: { t: "hint", per: "day", n: 1 } },
+    { f: "avatars/polly-plantar.webp", n: "Поллі", r: "Пустунка", d: "маленька, але ідеї — на цілу армію",
+      s: "Пустощі", e: "безкоштовні 4 варіанти щодня", fx: { t: "options", per: "day", n: 1 } },
+
+    { f: "avatars/boy-matviy.webp", n: "Матвій", r: "Рахівник", d: "рахує зернятка й кристали в голові",
+      s: "Лічба", e: "+2 💎 за тренування", fx: { t: "gem", on: "practice", amt: 2, per: "day", n: 1 } },
+    { f: "avatars/boy-ostap.webp", n: "Остап", r: "Рибалка", d: "уміє чекати, поки клюне",
+      s: "Терпіння", e: "перерва тренування −2 хв", fx: { t: "time", min: 2 } },
+    { f: "avatars/girl-halya.webp", n: "Галя", r: "Травниця", d: "знає, який листок лікує",
+      s: "Відвар", e: "+1 ❤️ щоранку", fx: { t: "heart", amt: 1, per: "day", n: 1 } },
+    { f: "avatars/girl-olesya.webp", n: "Олеся", r: "Співачка", d: "співає так, що жаби танцюють",
+      s: "Пісня", e: "+1 💎 за урок", fx: { t: "gem", on: "lesson", amt: 1, per: "day", n: 1 } },
+    { f: "avatars/girl-zoryana.webp", n: "Зоряна", r: "Звіздарка", d: "читає небо як карту",
+      s: "Зоряний шлях", e: "підсвічує наступну скриню", fx: { t: "look", what: "chest" } },
+    { f: "avatars/girl-ivanka.webp", n: "Іванка", r: "Мисливиця", d: "знаходить слід там, де його нема",
+      s: "Слід", e: "показує найслабше місце", fx: { t: "look", what: "weak" } },
+
+    { f: "avatars/chuck.webp", n: "Чак", r: "Гонець", d: "доставляє зілля швидше за вітер",
+      s: "Доставка", e: "+1 💎 з кожної скрині", fx: { t: "gem", on: "chest", amt: 1, per: "day", n: 3 } },
+    { f: "avatars/felicia-sundew.webp", n: "Феліція Сандо", r: "Крамнична", d: "усі ціни знає напам'ять",
+      s: "Знижка", e: "−20% на суперсилу", fx: { t: "discount", amt: 20, per: "week", n: 1 } },
+    { f: "avatars/hop-pop-plantar.webp", n: "Хоп-Поп Плантар", r: "Фермер", d: "встає до сонця й інших будить",
+      s: "Ранній підйом", e: "перерва тренування −3 хв", fx: { t: "time", min: 3 } },
+    { f: "avatars/ivy-sundew.webp", n: "Айві Сандо", r: "Спритниця", d: "пролізе крізь будь-яку щілину",
+      s: "Спритність", e: "мостик на 2 хв довше", fx: { t: "bridge", min: 2 } },
+    { f: "avatars/leif.webp", n: "Лейф", r: "Садівник", d: "вирощує врожай навіть у болоті",
+      s: "Урожай", e: "+2 💎 до кубка розділу", fx: { t: "gem", on: "cup", amt: 2 } },
+    { f: "avatars/loggle.webp", n: "Логгл", r: "Майстер", d: "з двох трісок зробить щит",
+      s: "Майстерня", e: "безкоштовний щит щотижня", fx: { t: "shield", per: "week", n: 1 } },
+    { f: "avatars/maddie-flour.webp", n: "Медді Флавер", r: "Відьмочка", d: "її зілля забуття пахне полуницею",
+      s: "Забуття", e: "прибирає одну помилку", fx: { t: "learn", what: "mistake", per: "day", n: 1 } },
+    { f: "avatars/mrs-croaker.webp", n: "Місіс Крокер", r: "Учителька", d: "дисципліна — теж суперсила",
+      s: "Дисципліна", e: "повторний урок платить як перший", fx: { t: "learn", what: "repeat", per: "day", n: 1 } },
+    { f: "avatars/sprig-plantar.webp", n: "Спріг Плантар", r: "Стрибун", d: "найшвидші ноги в болоті",
+      s: "Швидкі ноги", e: "+10 секунд у дуелі", fx: { t: "duel", what: "time", amt: 10 } },
+    { f: "avatars/wally-ribbiton.webp", n: "Воллі Ріббітон", r: "Байкар", d: "розкаже історію, поки ти думаєш",
+      s: "Байка", e: "+3 💎 за перемогу в дуелі", fx: { t: "gem", on: "duel", amt: 3 } },
+
+    { f: "avatars/braddock.webp", n: "Бреддок", r: "Сержантка", d: "муштра до останнього жаби",
+      s: "Муштра", e: "+1 💎 за кожну правильну в тренуванні", fx: { t: "gem", on: "practice", amt: 1, per: "day", n: 1 } },
+    { f: "avatars/captain-grime.webp", n: "Капітан Грайм", r: "Капітан", d: "армія слухає його без слів",
+      s: "Наказ армії", e: "+10 💎 за 5/5 у дуелі", fx: { t: "gem", on: "duel5", amt: 10 } },
+    { f: "avatars/general-yunnan.webp", n: "Генерал Юннан", r: "Генералка", d: "бачить ворога за три пагорби",
+      s: "Розвідка", e: "показує найближчих суперників", fx: { t: "look", what: "rivals" } },
+    { f: "avatars/king-aldrich.webp", n: "Король Олдріх", r: "Старий король", d: "пам'ятає давні союзи",
+      s: "Старий союз", e: "заморозка серії раз на місяць", fx: { t: "freeze", per: "month", n: 1 } },
+    { f: "avatars/king-andrias.webp", n: "Король Андріас", r: "Король", d: "його указ відчиняє двері",
+      s: "Королівський указ", e: "−50% на одну суперсилу раз на місяць", fx: { t: "discount", amt: 50, per: "month", n: 1 } },
+    { f: "avatars/lady-olivia.webp", n: "Леді Олівія", r: "Церемоніймейстер", d: "свято за її словом",
+      s: "Церемонія", e: "+3 💎 до кубка розділу", fx: { t: "gem", on: "cup", amt: 3 } },
+    { f: "avatars/mayor-toadstool.webp", n: "Мер Тодстул", r: "Мер", d: "ключ від міста завжди в кишені",
+      s: "Міський ключ", e: "+2 💎 за задачу дня", fx: { t: "gem", on: "daily", amt: 2 } },
+    { f: "avatars/mr-boonchuy.webp", n: "Містер Бунчуй", r: "Кухар", d: "нагодує загін після бою",
+      s: "Домашня кухня", e: "+1 ❤️ на день", fx: { t: "heart", amt: 1, per: "day", n: 1 } },
+    { f: "avatars/percy.webp", n: "Персі", r: "Вартовий воріт", d: "усіх вітає як рідних",
+      s: "Вітання", e: "рятує, коли серце останнє", fx: { t: "rescue", per: "day", n: 1 } },
+    { f: "avatars/soggy-joe.webp", n: "Соггі Джо", r: "Шинкар", d: "спокій — його головна страва",
+      s: "Спокій", e: "перша помилка тренування не йде у слабкі", fx: { t: "learn", what: "practice", per: "day", n: 1 } },
+    { f: "avatars/stumpy.webp", n: "Стампі", r: "Крамар", d: "знає, де вигідно",
+      s: "Стейк", e: "+2 💎 за урок", fx: { t: "gem", on: "lesson", amt: 2, per: "day", n: 1 } },
+    { f: "avatars/toadie.webp", n: "Тоді", r: "Писар", d: "паспорт, віза, печатка — усе в нього",
+      s: "Паспорт", e: "показує XP до наступної ліги на карті", fx: { t: "look", what: "xp" } },
+
+    { f: "avatars/barrel.webp", n: "Баррел", r: "Легендарний воїн", d: "його панцир тримав цілі битви",
+      s: "Панцир", e: "два безкоштовні щити на тиждень", fx: { t: "shield", per: "week", n: 2 } },
+    { f: "avatars/darcy.webp", n: "Дарсі", r: "Тінь", d: "проходить там, де стіна",
+      s: "Тіньовий крок", e: "мостик на 3 хв довше", fx: { t: "bridge", min: 3 } },
+    { f: "avatars/mother-olm.webp", n: "Мати Олм", r: "Праматір", d: "пам'ятає все, що було до болота",
+      s: "Пам'ять роду", e: "3 безкоштовні підказки на день", fx: { t: "hint", per: "day", n: 3 } },
+    { f: "avatars/the-core.webp", n: "Ядро", r: "Розум", d: "рахує швидше за будь-яку жабку",
+      s: "Обчислення", e: "перша цифра відповіді в дуелі", fx: { t: "duel", what: "digit", per: "day", n: 1 } }
+  ];
+  var HELPER_BY = {};
+  HELPERS.forEach(function (x) { HELPER_BY[x.f] = x; });
+  var HELPER_FAMILY = { heart: "Серце", regen: "Відновлення", shield: "Щит", freeze: "Серія",
+    rescue: "Порятунок", hint: "Підказка", options: "Варіанти", time: "Тренування",
+    bridge: "Мостик", gem: "Кристали", learn: "Навчання", look: "Розвідка",
+    duel: "Дуель", discount: "Знижка" };
+
+  function squadOf(p) {
+    var s = Array.isArray(p.squad) ? p.squad.slice(0, 3) : [];
+    while (s.length < 3) { s.push(null); }
+    var owned = p.ownedAvatars || [];
+    p.squad = s.map(function (f) {
+      return (typeof f === "string" && owned.indexOf(f) > -1) ? f : null;
+    });
+    return p.squad;
+  }
+  function activeHelpers(p) {
+    var owned = p.ownedAvatars || [];
+    var files = [];
+    var hero = p.profile && p.profile.avatar;
+    if (typeof hero === "string" && hero.indexOf("avatars/") === 0 && owned.indexOf(hero) > -1) { files.push(hero); }
+    squadOf(p).forEach(function (f) { if (f && files.indexOf(f) < 0) { files.push(f); } });
+    return files.map(function (f) { return HELPER_BY[f]; }).filter(Boolean);
+  }
+  /* найсильніший помічник певного типу (одна родина не складається) */
+  function helperBest(p, type, sub) {
+    var best = null;
+    activeHelpers(p).forEach(function (h) {
+      var f = h.fx;
+      if (f.t !== type) { return; }
+      if (sub && f.on !== sub && f.what !== sub) { return; }
+      if (!best) { best = { h: h, f: f }; return; }
+      if (type === "regen") { if (f.min < best.f.min) { best = { h: h, f: f }; } return; }
+      var a = f.amt || f.n || f.min || 0, b = best.f.amt || best.f.n || best.f.min || 0;
+      if (a > b) { best = { h: h, f: f }; }
+    });
+    return best;
+  }
+  function quotaBucket(per) {
+    if (per === "week") { return { k: "w", v: mondayStr() }; }
+    if (per === "month") { return { k: "m", v: todayStr().slice(0, 7) }; }
+    return { k: "d", v: todayStr() };
+  }
+  function quotaLeftP(p, file, key, per, n) {
+    var u = (p.hUse || {})[file + ":" + key];
+    var b = quotaBucket(per || "day");
+    var used = (u && u[b.k] === b.v) ? (u.n || 0) : 0;
+    return Math.max(0, (n || 1) - used);
+  }
+  function useQuotaP(p, file, key, per, n) {
+    p.hUse = p.hUse || {};
+    var b = quotaBucket(per || "day");
+    var k = file + ":" + key, u = p.hUse[k];
+    if (!u || u[b.k] !== b.v) { u = {}; u[b.k] = b.v; u.n = 0; }
+    u.n += 1;
+    p.hUse[k] = u;
+    return u.n;
+  }
+  /* для сторінок: безкоштовна допомога певного типу (підказка / варіанти / щит) */
+  function helperFree(type) {
+    var p = load();
+    var best = helperBest(p, type);
+    if (!best) { return null; }
+    if (quotaLeftP(p, best.h.f, type, best.f.per || "day", best.f.n || 1) <= 0) { return null; }
+    useQuotaP(p, best.h.f, type, best.f.per || "day", best.f.n || 1);
+    save(p);
+    return best.h;
+  }
+  /* бонусні кристали від помічника: on = lesson | chest | daily | cup | practice | duel | duel5
+     чиста версія — мутує переданий p, без load/save (щоб не перетерти профіль у awardLesson) */
+  function gemBonusP(p, on) {
+    var best = helperBest(p, "gem", on);
+    if (!best) { return { amt: 0 }; }
+    if (best.f.per && quotaLeftP(p, best.h.f, "gem:" + on, best.f.per, best.f.n || 1) <= 0) { return { amt: 0 }; }
+    if (best.f.per) { useQuotaP(p, best.h.f, "gem:" + on, best.f.per, best.f.n || 1); }
+    return { amt: best.f.amt || 0, name: best.h.n, token: best.h.s };
+  }
+  function helperGem(on) {
+    var p = load();
+    var r = gemBonusP(p, on);
+    if (r.amt) { save(p); }
+    return r;
+  }
+  function helperLook(what) {
+    var b = helperBest(load(), "look", what);
+    return b ? b.h : null;
+  }
+  function helperDuelBonus() {
+    var p = load();
+    var b = helperBest(p, "gem", "duel5");
+    return b ? b.f.amt : 0;
+  }
+  function helperDuelSeconds() {
+    var b = helperBest(load(), "duel", "time");
+    return b ? (b.f.amt || 0) : 0;
+  }
+  function helperDuelDigit() {
+    var p = load();
+    var b = helperBest(p, "duel", "digit");
+    if (!b) { return false; }
+    if (quotaLeftP(p, b.h.f, "duel:digit", b.f.per || "day", b.f.n || 1) <= 0) { return false; }
+    useQuotaP(p, b.h.f, "duel:digit", b.f.per || "day", b.f.n || 1);
+    save(p);
+    return true;
+  }
+  function trainCooldownMs() {
+    var b = helperBest(load(), "time");
+    var ms = TRAIN_COOLDOWN - (b ? b.f.min * 60000 : 0);
+    return Math.max(2 * 60000, ms);
+  }
+  function bridgeBonusMs() {
+    var b = helperBest(load(), "bridge");
+    return b ? b.f.min * 60000 : 0;
+  }
+  /* UI: картка помічника + скільки квот лишилось */
+  function helperCard(file) {
+    var p = load(), h = HELPER_BY[file];
+    if (!h) { return null; }
+    var owned = (p.ownedAvatars || []).indexOf(file) > -1;
+    var hero = p.profile && p.profile.avatar === file;
+    var slot = squadOf(p).indexOf(file);
+    var left = h.fx.per ? quotaLeftP(p, file, h.fx.t + (h.fx.on ? ":" + h.fx.on : ""), h.fx.per, h.fx.n || 1) : null;
+    return { f: file, n: h.n, role: h.r, d: h.d, s: h.s, e: h.e, fam: HELPER_FAMILY[h.fx.t] || "",
+             owned: owned, hero: hero, slot: slot, left: left, cap: h.fx.n || 0 };
+  }
+  function squadInfo() {
+    var p = load();
+    var hero = HELPER_BY[p.profile.avatar] || null;
+    var slots = squadOf(p).map(function (f) { return f ? helperCard(f) : null; });
+    return { hero: hero ? helperCard(hero.f) : null, slots: slots };
+  }
+  function setSquadSlot(i, file) {
+    var p = load();
+    i = Math.round(Number(i));
+    if (!(i >= 0 && i < 3)) { return { error: "slot" }; }
+    var s = squadOf(p);
+    if (file) {
+      if ((p.ownedAvatars || []).indexOf(file) < 0) { return { error: "locked" }; }
+      if (s.indexOf(file) > -1) { return { error: "already" }; }
+      if (p.profile.avatar === file) { return { error: "hero" }; }
+      s[i] = file;
+    } else { s[i] = null; }
+    p.squad = s;
+    save(p);
+    return { ok: true, slots: s };
+  }
+  function makeHero(file) {
+    var p = load();
+    if ((p.ownedAvatars || []).indexOf(file) < 0) { return { error: "locked" }; }
+    var s = squadOf(p);
+    var at = s.indexOf(file);
+    if (at > -1) { s[at] = null; }
+    p.squad = s;
+    save(p);
+    return selectAvatar(file);
   }
 
   /* знімок стану для профілю */
@@ -1464,6 +1818,13 @@
     leagueAlbum: leagueAlbum, buyLeagueCard: buyLeagueCard, buyAlbum: buyAlbum,
     themeList: themeList, buyTheme: buyTheme, useTheme: useTheme, applyTheme: applyTheme,
     emblemList: emblemList, buyEmblem: buyEmblem, useEmblem: useEmblem,
-    duelStart: duelStart, duelFinish: duelFinish, trialStart: trialStart
+    duelStart: duelStart, duelFinish: duelFinish, trialStart: trialStart,
+    /* загін друзів */
+    HELPERS: HELPERS, HELPER_FAMILY: HELPER_FAMILY,
+    squadInfo: squadInfo, setSquadSlot: setSquadSlot, makeHero: makeHero,
+    helperCard: helperCard, activeHelpers: activeHelpers,
+    helperFree: helperFree, helperGem: helperGem, helperLook: helperLook,
+    helperDuelBonus: helperDuelBonus, helperDuelSeconds: helperDuelSeconds, helperDuelDigit: helperDuelDigit,
+    trainCooldownMs: trainCooldownMs, bridgeBonusMs: bridgeBonusMs
   };
 })();

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Профіль — Тімолінго</title>
-<link rel="stylesheet" href="game.css?v=20261129s2">
+<link rel="stylesheet" href="game.css?v=20261129s3">
 </head>
 <body>
 <div class="story-deco" aria-hidden="true"><span>🍄</span><span>🌿</span><span>✨</span></div>
@@ -21,7 +21,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261127f"></script>
 <script src="avatars.js?v=20261125k"></script>
-<script src="game.js?v=20261129s2"></script>
+<script src="game.js?v=20261129s3"></script>
 <script>
 (function () {
   var EMOJI = ["🐸", "🦎", "🐛", "🐌", "🦋", "🐞", "🐢", "🐝", "🦊", "🐼", "🦄", "🐙", "🚀", "🌟"];
@@ -252,6 +252,133 @@
   var MODES_UA = { add: "додавання", sub: "віднімання", mul: "множення", div: "ділення",
                    big: "великі числа", chain: "три дії", paren: "дужки", times: "двоцифрові", mix: "мішане" };
 
+  /* ---------------- ДРУЗІ ---------------- */
+  var frTab = "all";
+  var FR_TABS = [{ id: "all", n: "Усі" }, { id: 0, n: "Рекрути" }, { id: 200, n: "200" },
+                 { id: 300, n: "300" }, { id: 400, n: "400" }, { id: 500, n: "500" }];
+
+  function priceMap() {
+    var m = {};
+    Game.avatarShop().forEach(function (a) { m[a.file] = a.price; });
+    return m;
+  }
+  function friendCardHTML(h, p, prices) {
+    var owned = (p.ownedAvatars || []).indexOf(h.f) > -1;
+    var hero = p.profile.avatar === h.f;
+    var slot = (p.squad || []).indexOf(h.f);
+    var price = prices[h.f] || 0;
+    var badge = hero ? '<span class="fr-b hero">ГЕРОЙ</span>'
+              : slot > -1 ? '<span class="fr-b in">ПОРУЧ</span>'
+              : owned ? '<span class="fr-b own">✓</span>' : '<span class="fr-b price">💎 ' + price + "</span>";
+    return '<div class="fr' + (hero ? " ishero" : "") + (slot > -1 ? " insq" : "") + (owned ? "" : " locked") +
+           '" data-fr="' + h.f + '">' + badge +
+           '<img src="' + h.f + '?v=20261125k" alt="">' +
+           '<span class="fn">' + h.n + "</span>" +
+           '<span class="fp">' + h.s + "</span>" +
+           '<span class="fe">' + h.e + "</span>" +
+           (hero ? "" : (owned ? '<i class="star" data-hero="' + h.f + '" title="Зробити героєм">★</i>' : "")) +
+           "</div>";
+  }
+  function friendsHTML(p) {
+    var prices = priceMap();
+    var list = Game.HELPERS.filter(function (h) {
+      return frTab === "all" || (prices[h.f] || 0) === Number(frTab);
+    });
+    var ownedCount = Game.HELPERS.filter(function (h) {
+      return (p.ownedAvatars || []).indexOf(h.f) > -1;
+    }).length;
+    return '<div class="card" style="margin-bottom:18px" id="friendsCard"><h3>Друзі <span class="more">' +
+      ownedCount + " із " + Game.HELPERS.length + " · 💎 " + p.gems + "</span></h3>" +
+      '<div class="muted" style="font-size:11.5px;font-weight:800;margin:-4px 0 10px">' +
+      "Кожен друг дає свою силу. З тобою йдуть троє; однакові сили не складаються.</div>" +
+      '<div class="pow-tabs">' + FR_TABS.map(function (t) {
+        return '<button class="pow-tab' + (String(frTab) === String(t.id) ? " on" : "") +
+               '" data-frtab="' + t.id + '">' + t.n + "</button>";
+      }).join("") + "</div>" +
+      '<div class="fr-grid">' + list.map(function (h) { return friendCardHTML(h, p, prices); }).join("") +
+      "</div></div>";
+  }
+  function squadHTML(p) {
+    var info = Game.squadInfo();
+    var hero = info.hero;
+    var slots = info.slots;
+    var acts = Game.activeHelpers(p);
+    var fam = {};
+    var dups = [];
+    acts.forEach(function (h) {
+      var f = h.fx.t + (h.fx.on || h.fx.what || "");
+      if (fam[f]) { dups.push(Game.HELPER_FAMILY[h.fx.t] || ""); } else { fam[f] = true; }
+    });
+    var h = '<div class="card" style="margin-bottom:18px" id="squadCard"><h3>Поруч з тобою ' +
+      '<span class="more">' + (slots.filter(Boolean).length) + " із 3</span></h3>" +
+      '<div class="sq-row">' +
+      '<div class="sq hero' + (hero ? "" : " empty") + '">' +
+      (hero ? '<img src="' + hero.f + '?v=20261125k" alt=""><b>' + hero.n + "</b><span>" + hero.s + "</span>" : "<b>Герой</b><span>обери внизу</span>") +
+      "</div>" + slots.map(function (s, i) {
+        return s ? '<div class="sq" data-sq="' + i + '"><img src="' + s.f + '?v=20261125k" alt=""><b>' + s.n +
+                   "</b><span>" + s.s + "</span></div>"
+                 : '<div class="sq empty" data-sq="' + i + '"><b>＋</b><span>друг ' + (i + 1) + "</span></div>";
+      }).join("") + "</div>";
+    h += '<div class="pow-stock">' + acts.map(function (a) {
+      var card = Game.helperCard(a.f);
+      var left = card && card.left !== null && card.cap ? " · " + card.left + "/" + card.cap : "";
+      return '<span class="pow-chip" title="' + Game.esc(a.e) + '">' + a.s + " — " + a.e + left + "</span>";
+    }).join("") + "</div>";
+    if (dups.length) {
+      h += '<div class="muted" style="font-size:11px;font-weight:800;color:#e0a33c">⚠️ Однакова сила: ' +
+           dups.join(", ") + " — працює лише одна.</div>";
+    }
+    h += '<div class="muted" style="font-size:11px;font-weight:800;margin-top:6px">' +
+         "Клікни друга нижче, щоб поставити поруч; ★ — зробити героєм.</div></div>";
+    return h;
+  }
+
+  function bindFriends() {
+    var host = document.getElementById("friendsCard");
+    if (host) {
+      host.addEventListener("click", function (e) {
+        var tab = e.target.closest("[data-frtab]");
+        if (tab) { frTab = tab.getAttribute("data-frtab"); render(); return; }
+        var star = e.target.closest("[data-hero]");
+        if (star) {
+          var r = Game.makeHero(star.getAttribute("data-hero"));
+          if (r && r.error) { Game.toast("Спершу купи цього друга"); return; }
+          Game.toast("👑 Новий герой"); refreshAll(); return;
+        }
+        var card = e.target.closest("[data-fr]");
+        if (!card) { return; }
+        var file = card.getAttribute("data-fr");
+        var p = Game.load();
+        if ((p.ownedAvatars || []).indexOf(file) < 0) {
+          var b = Game.buyAvatar(file);
+          if (b.error === "gems") { Game.toast("Не вистачає кристалів — треба " + b.price); return; }
+          var p2 = Game.load();
+          var free0 = (p2.squad || []).indexOf(null);
+          if (free0 > -1) { Game.setSquadSlot(free0, file); }
+          Game.toast("🤝 Новий друг у загоні!");
+          refreshAll(); return;
+        }
+        var slot = (p.squad || []).indexOf(file);
+        if (slot > -1) { Game.setSquadSlot(slot, null); refreshAll(); return; }
+        if (p.profile.avatar === file) { Game.toast("Він і так герой 👑"); return; }
+        var free = (p.squad || []).indexOf(null);
+        if (free < 0) { Game.toast("Поруч уже троє — прибери когось"); return; }
+        Game.setSquadSlot(free, file);
+        refreshAll();
+      });
+    }
+    var squad = document.getElementById("squadCard");
+    if (squad) {
+      squad.addEventListener("click", function (e) {
+        var s = e.target.closest("[data-sq]");
+        if (!s) { return; }
+        Game.setSquadSlot(Number(s.getAttribute("data-sq")), null);
+        refreshAll();
+      });
+    }
+  }
+
+
   function powErr(r) {
     var e = r && r.error;
     if (e === "gems") { return "Не вистачає кристалів — треба " + (r.need || 0); }
@@ -271,7 +398,8 @@
   function openDuel() {
     var d = Game.duelStart();
     if (d.error) { Game.toast("Не вистачає кристалів — треба 10 💎"); return; }
-    var qs = d.questions, i = 0, score = 0, left = 60, timer = null;
+    var qs = d.questions, i = 0, score = 0, left = 60 + Game.helperDuelSeconds(), timer = null;
+    var showDigit = Game.helperDuelDigit();
     openModal(function (box, m) {
       function finish() {
         if (timer) { clearInterval(timer); timer = null; }
@@ -288,6 +416,7 @@
         box.innerHTML = '<div class="modal-kicker">Дуель з Тімком</div><h2>' + (i + 1) + " / 5</h2>" +
           '<div class="modal-sub" id="dsub">⏱ ' + left + " с · правильних: " + score + "</div>" +
           '<div class="duel-q">' + qs[i].q + "</div>" +
+          (i === 0 && showDigit ? '<div class="muted" style="text-align:center;font-size:12px;font-weight:800">🔢 Ядро підказує: перша цифра — ' + String(qs[0].a).charAt(0) + "</div>" : "") +
           '<input class="duel-in" id="dq" inputmode="numeric" autocomplete="off">' +
           '<div class="duel-fb" id="dfb"></div>' +
           '<div style="display:flex;gap:8px;margin-top:10px">' +
@@ -425,6 +554,14 @@
     });
   }
 
+  function heroLine(p) {
+    var h = (Game.HELPERS || []).filter(function (x) { return x.f === p.profile.avatar; })[0];
+    if (!h) { return ""; }
+    return '<div class="muted" style="font-size:12px;font-weight:800;margin:6px 0 2px">' +
+      Game.esc(h.r) + " · " + Game.esc(h.d) + "</div>" +
+      '<div style="font-size:12.5px;font-weight:800;color:#ffd166">✨ ' + h.s + " — " + h.e + "</div>";
+  }
+
   function render() {
     var p = Game.load();
     Game.save(p);
@@ -442,12 +579,13 @@
       '<h1 class="profile-name" id="pname">' + Game.esc(p.profile.name) + '</h1>' +
       '<div class="profile-sub">З нами з ' + dateUa(p.profile.joined) + ' · ' + daysJoined(p.profile.joined) +
       ' дн. · пройдено ' + doneLevels + ' із ' + Game.SEQ.length + ' уроків</div>' +
+      heroLine(p) +
       '<div class="stats">' +
         '<div class="stat"><div class="si">🔥</div><div><b>' + p.streak + '</b><span>денна серія</span></div></div>' +
         '<div class="stat"><div class="si">⚡</div><div><b>' + p.xp + '</b><span>усього балів</span></div></div>' +
         '<div class="stat"><div class="si"><img class="league-crest sm" src="' + lg.cur.crest + '?v=20261125k" alt=""></div><div><b>' + lg.cur.name + '</b><span>поточна ліга</span></div></div>' +
         '<div class="stat"><div class="si">💎</div><div><b>' + p.gems + '</b><span>кристали</span></div></div>' +
-      '</div>' +
+      '</div>' + squadHTML(p) +
 
       '<div class="card" style="margin-bottom:18px">' +
         '<h3>Досягнення <a class="more" href="quests.html">квести</a></h3>';
@@ -510,8 +648,7 @@
             '<div class="card" style="margin-bottom:18px"><h3>Слабкі місця <span class="more">для тата</span></h3>' +
             weakHtml + '</div>' +
 
-      '<div class="card" style="margin-bottom:18px"><h3>Крамниця аватарів <span class="more">💎 ' +
-            p.gems + '</span></h3><div class="shop-grid">' + shopHtml + '</div></div>' +
+      friendsHTML(p) +
 
       '<div class="card" style="margin-bottom:18px"><h3>' + lg.cur.name + ' ліга' +
       ' <a class="more" href="leaderboard.html">дошка</a></h3>' +
@@ -535,6 +672,7 @@
 
     host.innerHTML = html;
     bindPowers();
+    bindFriends();
 
     Array.prototype.forEach.call(document.querySelectorAll("[data-avatar]"), function (b) {
       b.addEventListener("click", function () {
