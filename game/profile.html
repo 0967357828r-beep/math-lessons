@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Профіль — Тімолінго</title>
-<link rel="stylesheet" href="game.css?v=20261129s3">
+<link rel="stylesheet" href="game.css?v=20261129s4">
 </head>
 <body>
 <div class="story-deco" aria-hidden="true"><span>🍄</span><span>🌿</span><span>✨</span></div>
@@ -21,7 +21,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261127f"></script>
 <script src="avatars.js?v=20261125k"></script>
-<script src="game.js?v=20261129s3"></script>
+<script src="game.js?v=20261129s4"></script>
 <script>
 (function () {
   var EMOJI = ["🐸", "🦎", "🐛", "🐌", "🦋", "🐞", "🐢", "🐝", "🦊", "🐼", "🦄", "🐙", "🚀", "🌟"];
@@ -585,7 +585,7 @@
         '<div class="stat"><div class="si">⚡</div><div><b>' + p.xp + '</b><span>усього балів</span></div></div>' +
         '<div class="stat"><div class="si"><img class="league-crest sm" src="' + lg.cur.crest + '?v=20261125k" alt=""></div><div><b>' + lg.cur.name + '</b><span>поточна ліга</span></div></div>' +
         '<div class="stat"><div class="si">💎</div><div><b>' + p.gems + '</b><span>кристали</span></div></div>' +
-      '</div>' + squadHTML(p) +
+      '</div>' + squadHTML(p) + powersHTML() +
 
       '<div class="card" style="margin-bottom:18px">' +
         '<h3>Досягнення <a class="more" href="quests.html">квести</a></h3>';
@@ -644,7 +644,7 @@
         : '<div class="muted" style="font-size:13px;font-weight:700">Порожньо. Розвʼяжи задачу з першої спроби — ' +
           'отримаєш золоту картку 🥇</div>') + "</div>";
 
-    html += '</div>' + albHtml + powersHTML() +
+    html += '</div>' + albHtml +
             '<div class="card" style="margin-bottom:18px"><h3>Слабкі місця <span class="more">для тата</span></h3>' +
             weakHtml + '</div>' +
 
