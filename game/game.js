@@ -311,8 +311,8 @@
     var combo = perfect ? ((p.combo || 0) + 1) : 0;
     p.combo = combo;
     p.bestCombo = Math.max(p.bestCombo || 0, combo);
-    var comboBonus = (perfect && combo >= 3) ? 2 : 0;   // комбо від 3 уроків поспіль — бонус
-    var xp = ((first ? 10 : 4) + comboBonus) * boostMul(p);   // повторення дає мало; зілля подвоєння ×2
+    var comboBonus = 0;   // бонус комбо вимкнено (29.11.2026): урок дає рівно 1 XP
+    var xp = 1 * boostMul(p);   // 1 XP за вірну відповідь в уроці; зілля подвоєння ×2 → 2 XP
     p.xp += xp;
     p.weekXp += xp;
     var t = todayStr();
@@ -406,7 +406,7 @@
   /* тренування: XP за правильні відповіді, життя не знімаються */
   function awardPractice(correct, mode) {
     var p = load();
-    var xp = correct ? 15 * boostMul(p) : 0;   // 15 XP за правильну відповідь; зілля подвоєння ×2
+    var xp = correct ? 1 : 0;   // 1 XP за правильну відповідь; зілля подвоєння НЕ діє на тренування
     if (xp) {
       p.xp += xp;
       p.weekXp += xp;

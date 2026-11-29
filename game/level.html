@@ -83,7 +83,7 @@
 <div class="toast" id="toast"></div>
 <script src="train_bank.js?v=20261125k"></script>
 <script src="tasks.js?v=20261127f"></script>
-<script src="game.js?v=20261127f"></script>
+<script src="game.js?v=20261129a"></script>
 <script>
 (function () {
   Game.renderSidebar("learn");
@@ -701,7 +701,10 @@
     var pr = Game.load();
     var text = "Молодець! 🎉 +" + reward.xp + " XP";
     if (!reward.trophy && reward.gems) { text += " · 💎 +" + reward.gems + " за урок без помилок"; }
-    if (reward.combo >= 3) { text += " · комбо x" + reward.combo + " (+" + reward.comboBonus + " XP)"; }
+    if (reward.combo >= 3) {
+      text += " · комбо x" + reward.combo;
+      if (reward.comboBonus) { text += " (+" + reward.comboBonus + " XP)"; }
+    }
     var dailyGain = Game.claimTaskOfDay(task.id);
     if (dailyGain) { text += " · +" + dailyGain + " 💎 за задачу дня"; }
     msg(text);
