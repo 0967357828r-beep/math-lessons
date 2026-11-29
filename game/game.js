@@ -10,8 +10,8 @@
   var PRACTICE_PAID_ROUNDS = 3;         /* лише перші 3 раунди тренування на добу платять 💎 */
   /* складність розділу: 1 — проста, 2 — кілька дій, 3 — складена / дужки */
   var DIFF = { review: 1, add: 1, mul: 1, share: 1, money: 1, units: 1,
-               time: 2, logic: 2, multi: 2, mul2: 2, add2: 2,
-               compound: 3, big3: 3, big4: 3, swamp: 3, brackets: 3 };
+               time: 2, logic: 2, multi: 2, mul2: 2, add2: 2, brk1: 2, brk2: 2,
+               compound: 3, big3: 3, big4: 3, swamp: 3, brk3: 3, brk4: 3, brk5: 3 };
   var GEM_TIER = [0, 6, 9, 12];         /* 💎 за першу спробу без купівлі підказки */
   var SHOP = [
     { id: "leaf", icon: "art/icon_leaf.webp?v=20261120b", avatar: "art/avatar_leaf.webp?v=20261120b", name: "Листок", cost: 10 },
@@ -76,68 +76,130 @@
 
   /* ---------- розділи: задачі, схожі за типом ---------- */
   var SECTIONS = [
-    { id: "review", emoji: '<img src="art/sec_logic.webp?v=20261120b" class="secico" alt="">', title: "Повторення", color: "#7c6cf5",
-      sub: "Задача, рівняння, периметр, діаграма",
-      ids: ["rev_steps", "rev_equation", "rev_perimeter", "rev_chart"] },
-    { id: "brackets", emoji: '<img src="art/sec_compound.webp?v=20261120b" class="secico" alt="">', title: "Дужки", color: "#1cb0f6",
-      sub: "Порядок дій, кроки й відповідь",
-      ids: ["br01", "br02", "br03", "br04", "br05", "br06", "br07", "br08", "br09", "br10", "br11", "br12", "br13", "br14", "br15", "br16", "br17", "br18", "br19", "br20", "br21", "br22", "br23", "br24", "br25", "br26", "br27", "br28", "br29", "br30", "br31", "br32", "br33", "br34", "br35", "br36", "br37", "br38", "br39", "br40", "br41", "br42", "br43", "br44", "br45", "br46", "br47", "br48", "br49", "br50", "br51", "br52", "br53"] },
-    { id: "add", emoji: '<img src="art/sec_add.webp?v=20261120b" class="secico" alt="">', title: "Додавання й віднімання", color: "#58cc02",
+    { id: "add", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Додавання й віднімання · 1", color: "#58cc02",
       sub: "Скільки всього, на скільки більше",
-      ids: ["am8_pinecones_pc", "am11_pebbles_pb", "am10_wool_wl", "am10_buses_bs2", "am10_school_party_sv", "am7_checkers_ck", "pies_amphibia_video", "am8_cats_kt", "am9_baskets_bk", "am12_classes_cl2", "am12_beach_pb2", "am14_house_hs2", "gis33_1", "ol1_p6_8", "gs1_p22_23", "gs1_p36_4"] },
-    { id: "mul", emoji: '<img src="art/sec_mul.webp?v=20261120b" class="secico" alt="">', title: "Множення й ділення", color: "#ff7a6b",
+      ids: ["am8_pinecones_pc", "am11_pebbles_pb", "am10_wool_wl", "am10_buses_bs2", "am10_school_party_sv", "am7_checkers_ck", "pies_amphibia_video", "am8_cats_kt"] }
+    ,
+    { id: "add-2", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Додавання й віднімання · 2", color: "#58cc02",
+      sub: "Скільки всього, на скільки більше",
+      ids: ["am9_baskets_bk", "am12_classes_cl2", "am12_beach_pb2", "am14_house_hs2", "gis33_1", "ol1_p6_8", "gs1_p22_23", "gs1_p36_4"] }
+    ,
+    { id: "mul", emoji: "<img src=\"art/sec_mul.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Множення й ділення", color: "#ff7a6b",
       sub: "У скільки разів, по скільки в кожному",
-      ids: ["am11_potatoes_pt", "am6_turkey_tg", "am2_birds_b2", "am9_starch_st", "am8_aquarium_aq", "am8_paper_pp", "am9_notebooks_nb", "am9_polygons_pg", "am3_beads_bd", "am3_circus_cc", "am3_juggling_jg", "am9_squirrel_sq", "ol1_p22_111", "gs1_p65_3", "gs1_p73_12"] },
-    { id: "share", emoji: '<img src="art/sec_share.webp?v=20261120b" class="secico" alt="">', title: "Поділ порівну", color: "#ffc800",
+      ids: ["am11_potatoes_pt", "am6_turkey_tg", "am2_birds_b2", "am9_starch_st", "am8_aquarium_aq", "am8_paper_pp", "am9_notebooks_nb", "am9_polygons_pg", "am3_beads_bd", "am3_circus_cc", "am3_juggling_jg", "am9_squirrel_sq", "ol1_p22_111", "gs1_p65_3", "gs1_p73_12"] }
+    ,
+    { id: "share", emoji: "<img src=\"art/sec_share.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Поділ порівну · 1", color: "#ffc800",
       sub: "Розклали порівну, розділили на частини",
-      ids: ["am12_toys_ty2", "am12_nuts_nt", "am12_bottles_bt", "am13_sweaters_sw2", "am13_trees_tr2", "am13_boats_bn", "am13_buttons_kn", "am14_onions_on", "am14_raspberry_rs", "am14_milk_ml", "am14_apples_ap2", "am15_currants_cr2", "gis207_1", "ol1_p32_174", "ol1_p32_175", "ol1_p32_178", "gs1_p213_5", "gs2_p25_6"] },
-    { id: "money", emoji: '<img src="art/sec_money.webp?v=20261120b" class="secico" alt="">', title: "Гроші та покупки", color: "#ce82ff",
+      ids: ["am12_toys_ty2", "am12_nuts_nt", "am12_bottles_bt", "am13_sweaters_sw2", "am13_trees_tr2", "am13_boats_bn", "am13_buttons_kn", "am14_onions_on", "am14_raspberry_rs"] }
+    ,
+    { id: "share-2", emoji: "<img src=\"art/sec_share.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Поділ порівну · 2", color: "#ffc800",
+      sub: "Розклали порівну, розділили на частини",
+      ids: ["am14_milk_ml", "am14_apples_ap2", "am15_currants_cr2", "gis207_1", "ol1_p32_174", "ol1_p32_175", "ol1_p32_178", "gs1_p213_5", "gs2_p25_6"] }
+    ,
+    { id: "money", emoji: "<img src=\"art/sec_money.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Гроші та покупки · 1", color: "#ce82ff",
       sub: "Ціна, кількість, решта",
-      ids: ["am8_candy_cn", "am8_marker_mk", "am8_balloons_bl", "am9_balls_bs", "am4_croissants_cr", "am5_sofia_sf", "am10_money_ol", "am2_bun_u2", "am13_sweets_cn2", "am13_stickers_st2", "am13_groceries_mm", "am7_tickets_tk", "gis79_5", "gis205_1", "gis213_6", "gis220_3", "ol1_p42_235", "ol1_p74_430", "gs2_p13_1", "gs2_p44_8"] },
-    { id: "units", emoji: '<img src="art/sec_units.webp?v=20261120b" class="secico" alt="">', title: "Маса, об'єм, довжина", color: "#ff9600",
+      ids: ["am8_candy_cn", "am8_marker_mk", "am8_balloons_bl", "am9_balls_bs", "am4_croissants_cr", "am5_sofia_sf", "am10_money_ol", "am2_bun_u2", "am13_sweets_cn2", "am13_stickers_st2"] }
+    ,
+    { id: "money-2", emoji: "<img src=\"art/sec_money.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Гроші та покупки · 2", color: "#ce82ff",
+      sub: "Ціна, кількість, решта",
+      ids: ["am13_groceries_mm", "am7_tickets_tk", "gis79_5", "gis205_1", "gis213_6", "gis220_3", "ol1_p42_235", "ol1_p74_430", "gs2_p13_1", "gs2_p44_8"] }
+    ,
+    { id: "units", emoji: "<img src=\"art/sec_units.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Маса, об'єм, довжина · 1", color: "#ff9600",
       sub: "Кілограми, літри, сантиметри",
-      ids: ["am8_heron_hr", "am4_wolf_wf", "am3_kitten_kt", "am6_cistern_ct", "am6_engine_en", "am12_engine_en2", "am14_juice_jc", "am14_canteen_ct2", "am15_milking_mk2", "am15_jugs_jg2", "am15_potatoes_pt2", "am8_polyline_pl", "gis140_9", "ol1_p14_56", "ol1_p43_239", "am20_apples_ap", "am20_mandarins_mn", "am20_starch_st", "am20_pears_pe", "gs1_p188_4", "gs1_p198_35", "gs1_p200_7"] },
-    { id: "time", emoji: '<img src="art/sec_time.webp?v=20261120b" class="secico" alt="">', title: "Час і відстань", color: "#ff4b4b",
+      ids: ["am8_heron_hr", "am4_wolf_wf", "am3_kitten_kt", "am6_cistern_ct", "am6_engine_en", "am12_engine_en2", "am14_juice_jc", "am14_canteen_ct2", "am15_milking_mk2", "am15_jugs_jg2", "am15_potatoes_pt2"] }
+    ,
+    { id: "units-2", emoji: "<img src=\"art/sec_units.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Маса, об'єм, довжина · 2", color: "#ff9600",
+      sub: "Кілограми, літри, сантиметри",
+      ids: ["am8_polyline_pl", "gis140_9", "ol1_p14_56", "ol1_p43_239", "am20_apples_ap", "am20_mandarins_mn", "am20_starch_st", "am20_pears_pe", "gs1_p188_4", "gs1_p198_35", "gs1_p200_7"] }
+    ,
+    { id: "time", emoji: "<img src=\"art/sec_time.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Час і відстань · 1", color: "#ff4b4b",
       sub: "Години, хвилини, доби, швидше-повільніше",
-      ids: ["am10_cat_sleep_cat2", "am10_vacation_kh", "am6_school_walk_sw", "am12_lviv_lv", "am13_lesson_ls", "am13_sandwiches_sd", "am15_dolls_dl", "am6_scooter_sc", "am13_medals_md", "am14_bus_bs3", "am15_carousel_cs", "am15_bikes_bk3", "gis96_1", "gis96_2", "gt2_p94_9", "gt2_p102_6", "gt2_p103_3", "gt2_p105_8", "gt2_p99_11", "ls2_p22_201", "ol1_p102_3", "bt1_p39_5", "bt1_p64_3", "bt1_p66_1", "bt1_p66_2", "bt1_p67_5", "bt1_p67_6", "bt1_p68_7", "bt2_p144_2a", "bt2_p144_2b", "bt2_p144_3", "bt2_p145_4", "bt2_p146_a", "bt2_p146_b", "za2_p87_1", "za2_p88_2", "bt1_p53_14", "bt1_p133_10", "bt1_p136_6"] },
-    { id: "compound", emoji: '<img src="art/sec_compound.webp?v=20261120b" class="secico" alt="">', title: "Складені задачі", color: "#58cc02",
+      ids: ["am10_cat_sleep_cat2", "am10_vacation_kh", "am6_school_walk_sw", "am12_lviv_lv", "am13_lesson_ls", "am13_sandwiches_sd", "am15_dolls_dl", "am6_scooter_sc", "am13_medals_md", "am14_bus_bs3", "am15_carousel_cs", "am15_bikes_bk3", "gis96_1"] }
+    ,
+    { id: "time-2", emoji: "<img src=\"art/sec_time.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Час і відстань · 2", color: "#ff4b4b",
+      sub: "Години, хвилини, доби, швидше-повільніше",
+      ids: ["gis96_2", "gt2_p94_9", "gt2_p102_6", "gt2_p103_3", "gt2_p105_8", "gt2_p99_11", "ls2_p22_201", "ol1_p102_3", "bt1_p39_5", "bt1_p64_3", "bt1_p66_1", "bt1_p66_2", "bt1_p67_5"] }
+    ,
+    { id: "time-3", emoji: "<img src=\"art/sec_time.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Час і відстань · 3", color: "#ff4b4b",
+      sub: "Години, хвилини, доби, швидше-повільніше",
+      ids: ["bt1_p67_6", "bt1_p68_7", "bt2_p144_2a", "bt2_p144_2b", "bt2_p144_3", "bt2_p145_4", "bt2_p146_a", "bt2_p146_b", "za2_p87_1", "za2_p88_2", "bt1_p53_14", "bt1_p133_10", "bt1_p136_6"] }
+    ,
+    { id: "compound", emoji: "<img src=\"art/sec_compound.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Складені задачі · 1", color: "#58cc02",
       sub: "Кілька дій поспіль — як у підручнику",
-      ids: ["am11_weavers_wv", "am11_houses_hs", "am11_basket_bk2", "am11_sugar_sg", "am11_trains_tr", "am11_pears_pr", "am11_flamingo_fl2", "am11_nails_nl", "am8_cakes_ck2", "am10_herbarium_hb", "am10_flowerbed_fl", "am4_sewing_sw", "gis22_2", "gis46_2", "gis63_5", "gis67_6", "gis71_6", "gis113_8", "gis166_8", "gis168_6", "gis171_7", "gis172_10", "gis210_3", "gis210_4", "gis228_14", "ol1_p10_31", "ol1_p27_151", "ol1_p34_191", "gs1_p186_7", "gs1_p187_8", "gs2_p35_1"] },
-    { id: "multi", emoji: '<img src="art/sec_multi.webp?v=20261120b" class="secico" alt="">', title: "Задачі на кілька дій", color: "#c39cff",
+      ids: ["am11_weavers_wv", "am11_houses_hs", "am11_basket_bk2", "am11_sugar_sg", "am11_trains_tr", "am11_pears_pr", "am11_flamingo_fl2", "am11_nails_nl", "am8_cakes_ck2", "am10_herbarium_hb", "am10_flowerbed_fl"] }
+    ,
+    { id: "compound-2", emoji: "<img src=\"art/sec_compound.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Складені задачі · 2", color: "#58cc02",
+      sub: "Кілька дій поспіль — як у підручнику",
+      ids: ["am4_sewing_sw", "gis22_2", "gis46_2", "gis63_5", "gis67_6", "gis71_6", "gis113_8", "gis166_8", "gis168_6", "gis171_7", "gis172_10"] }
+    ,
+    { id: "compound-3", emoji: "<img src=\"art/sec_compound.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Складені задачі · 3", color: "#58cc02",
+      sub: "Кілька дій поспіль — як у підручнику",
+      ids: ["gis210_3", "gis210_4", "gis228_14", "ol1_p10_31", "ol1_p27_151", "ol1_p34_191", "gs1_p186_7", "gs1_p187_8", "gs2_p35_1"] }
+    ,
+    { id: "multi", emoji: "<img src=\"art/sec_multi.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Задачі на кілька дій · 1", color: "#c39cff",
       sub: "Спочатку одне, потім друге",
-      ids: ["am2_parts_w2", "am6_dumplings_dm", "am12_garden_gr", "am12_concert_cc2", "am12_chestnuts_ch", "am14_rabbits_rb", "am15_fishermen_fs", "am15_newspapers_np", "am15_garages_gr2", "am9_hedgehog_hg", "am9_shirts_dr", "am9_haystacks_br", "gis61_9", "gis215_4", "ol1_p36_202", "ol1_p46_256", "ol1_p63_364", "am20_notebooks_nb", "am20_jugs_ju", "gs2_p90_7"] },
-    { id: "logic", emoji: '<img src="art/sec_logic.webp?v=20261120b" class="secico" alt="">', title: "Логіка й кмітливість", color: "#ffc800",
+      ids: ["am2_parts_w2", "am6_dumplings_dm", "am12_garden_gr", "am12_concert_cc2", "am12_chestnuts_ch", "am14_rabbits_rb", "am15_fishermen_fs", "am15_newspapers_np", "am15_garages_gr2", "am9_hedgehog_hg"] }
+    ,
+    { id: "multi-2", emoji: "<img src=\"art/sec_multi.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Задачі на кілька дій · 2", color: "#c39cff",
+      sub: "Спочатку одне, потім друге",
+      ids: ["am9_shirts_dr", "am9_haystacks_br", "gis61_9", "gis215_4", "ol1_p36_202", "ol1_p46_256", "ol1_p63_364", "am20_notebooks_nb", "am20_jugs_ju", "gs2_p90_7"] }
+    ,
+    { id: "logic", emoji: "<img src=\"art/sec_logic.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Логіка й кмітливість · 1", color: "#ffc800",
       sub: "Задачі-жарти й ті, де треба подумати",
-      ids: ["am9_fruits_fr", "am9_numbers_nm", "am3_cheese_ch", "am_school_as", "am_school_as_b", "flowers_am_video", "am2_dress_d2", "am2_pencils_p2", "am6_recycle_rc", "am10_dogs_dog", "am10_kittens_kt2", "am14_classes2_cls", "gis215_5", "gis215_6", "gis215_8", "ol1_p67_389", "gs1_p64_10"] }
-
+      ids: ["am9_fruits_fr", "am9_numbers_nm", "am3_cheese_ch", "am_school_as", "am_school_as_b", "flowers_am_video", "am2_dress_d2", "am2_pencils_p2", "am6_recycle_rc"] }
     ,
-    { id: "mul2", emoji: '<img src="art/sec_mul2.webp?v=20261120b" class="secico" alt="">', title: "Множення й ділення · 2", color: "#ff9f68",
+    { id: "logic-2", emoji: "<img src=\"art/sec_logic.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Логіка й кмітливість · 2", color: "#ffc800",
+      sub: "Задачі-жарти й ті, де треба подумати",
+      ids: ["am10_dogs_dog", "am10_kittens_kt2", "am14_classes2_cls", "gis215_5", "gis215_6", "gis215_8", "ol1_p67_389", "gs1_p64_10"] }
+    ,
+    { id: "mul2", emoji: "<img src=\"art/sec_mul2.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Множення й ділення · поглиблене", color: "#ff9f68",
       sub: "Ділення на частини, кратне порівняння, кілька дій",
-      ids: ["am16_garlands_gl", "am16_dresses_dr2", "am16_peas_ps", "am16_stools_st3", "am16_panda_pd",
-            "am16_reserve_rv", "am16_entrances_en3", "am16_age_ag", "am16_money2_tm", "am16_sugar2_sg2", "gis226_1", "ol1_p65_1"] }
-
+      ids: ["am16_garlands_gl", "am16_dresses_dr2", "am16_peas_ps", "am16_stools_st3", "am16_panda_pd", "am16_reserve_rv", "am16_entrances_en3", "am16_age_ag", "am16_money2_tm", "am16_sugar2_sg2", "gis226_1", "ol1_p65_1"] }
     ,
-    { id: "add2", emoji: '<img src="art/sec_add.webp?v=20261120b" class="secico" alt="">', title: "Додавання й віднімання · 2", color: "#58cc02",
+    { id: "add2", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Додавання й віднімання · поглиблене", color: "#58cc02",
       sub: "Великі числа й кілька дій",
-      ids: ["am17_pencils_pn", "am17_asters_as2", "am17_vegetables_vg", "am17_theatre_th", "am17_pumpkins_pk",
-            "am17_pastries_pt3", "am17_lindens_ld", "am17_school_sc", "am17_bricks_br", "am17_village_vl", "ol1_p78_457", "gs1_p22_43", "gs1_p79_4"] }
-
+      ids: ["am17_pencils_pn", "am17_asters_as2", "am17_vegetables_vg", "am17_theatre_th", "am17_pumpkins_pk", "am17_pastries_pt3", "am17_lindens_ld", "am17_school_sc", "am17_bricks_br", "am17_village_vl", "ol1_p78_457", "gs1_p22_43", "gs1_p79_4"] }
     ,
-    { id: "big3", emoji: '<img src="art/sec_add.webp?v=20261120b" class="secico" alt="">', title: "Великі числа й кілька дій", color: "#ff9f68",
+    { id: "big3", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Великі числа й кілька дій · 1", color: "#ff9f68",
       sub: "Сотні, кілька дій поспіль, непряма форма",
-      ids: ["am18_juice2_js", "am18_raspberry_ml", "am18_milk_bd", "am18_dolls_mt", "am18_napkins_sv",
-            "am18_bookshop_bk", "am18_drawings_nd", "am18_pines_ps", "am18_cows_kr", "am18_pies_pr", "gis152_8", "gis157_1", "ol1_p66_379", "ol1_p73_422", "am20_bears_br", "am20_windmill_wm", "am20_trees_tr", "am20_factory_fc", "gs2_p61_4", "gs2_p62_8"] }
-
+      ids: ["am18_juice2_js", "am18_raspberry_ml", "am18_milk_bd", "am18_dolls_mt", "am18_napkins_sv", "am18_bookshop_bk", "am18_drawings_nd", "am18_pines_ps", "am18_cows_kr", "am18_pies_pr"] }
     ,
-    { id: "big4", emoji: '<img src="art/sec_logic.webp?v=20261120b" class="secico" alt="">', title: "Великі числа · 2", color: "#c39cff",
+    { id: "big3-2", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Великі числа й кілька дій · 2", color: "#ff9f68",
+      sub: "Сотні, кілька дій поспіль, непряма форма",
+      ids: ["gis152_8", "gis157_1", "ol1_p66_379", "ol1_p73_422", "am20_bears_br", "am20_windmill_wm", "am20_trees_tr", "am20_factory_fc", "gs2_p61_4", "gs2_p62_8"] }
+    ,
+    { id: "big4", emoji: "<img src=\"art/sec_logic.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Великі числа · 2", color: "#c39cff",
       sub: "Рух, порівняння, кілька дій з трицифровими",
-      ids: ["am19_bus_bs", "am19_ships_sh", "am19_fish_fh", "am19_parcels_pc", "am19_rain_rn",
-            "am19_birches_br", "am19_strawberry_sb", "am19_linen_ln", "am19_chestnuts_ch", "am19_snowplow_sp", "gis201_10", "gis205_6"] }
+      ids: ["am19_bus_bs", "am19_ships_sh", "am19_fish_fh", "am19_parcels_pc", "am19_rain_rn", "am19_birches_br", "am19_strawberry_sb", "am19_linen_ln", "am19_chestnuts_ch", "am19_snowplow_sp", "gis201_10", "gis205_6"] }
     ,
-    { id: "swamp", emoji: '<img src="art/sec_multi.webp?v=20261120b" class="secico" alt="">', title: "Задачі в болоті", color: "#f4a259",
+    { id: "swamp", emoji: "<img src=\"art/sec_multi.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Задачі в болоті", color: "#f4a259",
       sub: "Разів менше, частини й кілька дій",
       ids: ["am21_skate_st", "am21_bus_bs", "am21_flour_fl", "am21_tourists_tr", "am21_wire_wr", "am21_nursery_ns", "am21_fish_fs", "am21_tickets_tk", "am21_chairs_ch", "am21_post_ps"] }
-  ];
+    ,
+    { id: "review", emoji: "<img src=\"art/sec_logic.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Повторення", color: "#7c6cf5",
+      sub: "Задача, рівняння, периметр, діаграма",
+      ids: ["rev_steps", "rev_equation", "rev_perimeter", "rev_chart"] }
+    ,
+    { id: "brk1", emoji: "<img src=\"art/sec_compound.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Дужки · ділення на 2, 3, 4", color: "#1cb0f6",
+      sub: "Спершу різниця в дужках, потім ділення",
+      ids: ["br25", "br26", "br27", "br28", "br29", "br30", "br31", "br32", "br33", "br34", "br35", "br36"] }
+    ,
+    { id: "brk2", emoji: "<img src=\"art/sec_compound.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Дужки · ділення на 5, 6, 7", color: "#3f8cff",
+      sub: "Ті самі дужки, тільки дільник більший",
+      ids: ["br37", "br38", "br39", "br40", "br41", "br42", "br43", "br44", "br45", "br46", "br47", "br48"] }
+    ,
+    { id: "brk3", emoji: "<img src=\"art/sec_compound.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Дужки · ділення на 8, 9 і добуток", color: "#7c5cff",
+      sub: "Дужки з добутком і часткою",
+      ids: ["br49", "br50", "br51", "br52", "br53", "br10", "br13", "br16", "br18"] }
+    ,
+    { id: "brk4", emoji: "<img src=\"art/sec_compound.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Дужки у задачах", color: "#ce82ff",
+      sub: "Запиши виразом із дужками",
+      ids: ["br19", "br20", "br21", "br22", "br23", "br24", "br11", "br12", "br14", "br15", "br17"] }
+    ,
+    { id: "brk5", emoji: "<img src=\"art/sec_compound.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Дужки й порядок дій", color: "#ff4b4b",
+      sub: "Дві дії в дужках — найскладніше",
+      ids: ["br01", "br02", "br03", "br04", "br05", "br06", "br07", "br08", "br09"] }
+  ];;
 
   var SEQ = [];
   SECTIONS.forEach(function (s, si) {
@@ -395,7 +457,7 @@
     return { total: g + s + b, gold: g, silver: s, bronze: b };
   }
   /* кубок розділу платиться за розміром розділу */
-  function cupReward(size) { return 6 + Math.round(size / 3); }
+  function cupReward(size) { return 4 + Math.round(size / 3); }
   /* ---------- брама розділу: наступний розділ відкривається після 80% попереднього ---------- */
   var SECTION_GATE = 0.8;
   function gateNeed(total) { return Math.max(1, Math.ceil(total * SECTION_GATE)); }
@@ -892,7 +954,15 @@
   var MODES_OK = ["add", "sub", "mul", "div", "big", "chain", "paren", "times", "mix", "cmp"];
   var SECTION_SHADE = { add: "#46a302", mul: "#cc5549", share: "#e6ac00", money: "#a568cc",
                         units: "#cc7800", time: "#cc3c3c", compound: "#46a302", multi: "#9463c9",
-                        logic: "#e6ac00", mul2: "#cc7024" };
+                        logic: "#e6ac00", mul2: "#cc7024", review: "#5a4bd0",
+                        brk1: "#1587bd", brk2: "#2b6bc7", brk3: "#5838cc", brk4: "#a55cd6", brk5: "#cc3c3c" };
+  /* похідні розділи ("add-2", "time-3") успадковують складність, тінь і режим від батька */
+  SECTIONS.forEach(function (s) {
+    var base = s.id.replace(/-\d+$/, "");
+    if (DIFF[s.id] === undefined && DIFF[base] !== undefined) { DIFF[s.id] = DIFF[base]; }
+    if (SECTION_SHADE[s.id] === undefined) { SECTION_SHADE[s.id] = SECTION_SHADE[base] || "#46a302"; }
+    if (LESSON_MODE[s.id] === undefined && LESSON_MODE[base] !== undefined) { LESSON_MODE[s.id] = LESSON_MODE[base]; }
+  });
 
   /* тренування: один раунд на режим раз на TRAIN_COOLDOWN (10 хв) */
   var TRAIN_COOLDOWN = 10 * 60 * 1000;
