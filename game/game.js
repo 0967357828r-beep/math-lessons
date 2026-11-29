@@ -362,6 +362,43 @@
   }
   /* кубок розділу платиться за розміром розділу */
   function cupReward(size) { return 6 + Math.round(size / 3); }
+  /* ---------- брама розділу: наступний розділ відкривається після 80% попереднього ---------- */
+  var SECTION_GATE = 0.8;
+  function gateNeed(total) { return Math.max(1, Math.ceil(total * SECTION_GATE)); }
+  function sectionUnlocked(p, si) {
+    for (var j = 0; j < si; j++) {
+      var pr = sectionProgress(p, SECTIONS[j]);
+      if (pr.done < gateNeed(pr.total)) { return false; }
+    }
+    return true;
+  }
+  /* чи відкритий вузол SEQ[seqIdx]: брама розділу + послідовність у межах розділу + серця */
+  function lessonOpen(p, seqIdx) {
+    if (seqIdx < 0 || seqIdx >= SEQ.length) { return false; }
+    if (p.lives <= 0) { return false; }
+    var pos = SEQ[seqIdx];
+    if (!sectionUnlocked(p, pos.section)) { return false; }
+    if (seqIdx === 0) { return true; }
+    var prev = SEQ[seqIdx - 1];
+    if (prev.section === pos.section) { return isDone(p, prev.id); }
+    return true;                    /* перша задача розділу — браму вже пройдено */
+  }
+  function isUnlocked(id) {
+    var pos = positionOf(id);
+    if (!pos) { return false; }
+    return sectionUnlocked(load(), pos.section);
+  }
+  /* який розділ тримає браму і скільки йому лишилось */
+  function gateBlocker(p) {
+    for (var j = 0; j < SECTIONS.length; j++) {
+      var pr = sectionProgress(p, SECTIONS[j]);
+      if (pr.done < gateNeed(pr.total)) {
+        return { index: j, section: SECTIONS[j], done: pr.done, need: gateNeed(pr.total),
+                 total: pr.total, left: gateNeed(pr.total) - pr.done };
+      }
+    }
+    return null;
+  }
   /* серія без помилок: виплата на порогах 3 / 5 / 8, далі кожні 12 */
   function comboBonusOf(combo) {
     if (combo === 3) { return 5; }
@@ -440,7 +477,14 @@
     var rec = p.taskOfDay;
     if (!rec || rec.date !== t) {
       var h = dayHash(t);
-      rec = { date: t, id: SEQ[h % SEQ.length].id, done: false };
+      var start = h % SEQ.length;
+      var pick = start;
+      /* задача дня має бути відкритою — інакше дитина потрапляє на закритий розділ */
+      for (var i = 0; i < SEQ.length; i++) {
+        var k = (start + i) % SEQ.length;
+        if (lessonOpen(p, k)) { pick = k; break; }
+      }
+      rec = { date: t, id: SEQ[pick].id, done: false };
       p.taskOfDay = rec;
       save(p);
     }
@@ -984,6 +1028,8 @@
     awardLesson: awardLesson, awardPractice: awardPractice, addGems: addGems,
     taskReward: taskReward, tierOf: tierOf, addCard: addCard, albumStats: albumStats,
     cupReward: cupReward, GEM_TIER: GEM_TIER, DIFF: DIFF,
+    SECTION_GATE: SECTION_GATE, gateNeed: gateNeed, sectionUnlocked: sectionUnlocked,
+    lessonOpen: lessonOpen, isUnlocked: isUnlocked, gateBlocker: gateBlocker,
     finishPracticeRound: finishPracticeRound, loseLife: loseLife,
     roundPays: roundPays, practicePaidLeft: practicePaidLeft, PRACTICE_PAID_ROUNDS: PRACTICE_PAID_ROUNDS,
     TASK_OF_DAY_GEMS: TASK_OF_DAY_GEMS,

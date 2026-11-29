@@ -95,7 +95,7 @@
 <div class="toast" id="toast"></div>
 <script src="train_bank.js?v=20261125k"></script>
 <script src="tasks.js?v=20261127f"></script>
-<script src="game.js?v=20261129b"></script>
+<script src="game.js?v=20261129c"></script>
 <script>
 (function () {
   Game.renderSidebar("learn");
@@ -150,6 +150,18 @@
   if (!task) {
     host.innerHTML = '<h1>Урок не знайдено</h1><p class="muted">Можливо, посилання застаріле.</p>' +
                      '<a class="btn blue" href="index.html">До карти</a>';
+    return;
+  }
+
+  if (!Game.isUnlocked(task.id)) {
+    var blk = Game.gateBlocker(Game.load());
+    var hudLock = document.getElementById("hud");
+    if (hudLock) { hudLock.innerHTML = Game.hudHTML(); }
+    host.innerHTML = '<h1>Розділ ще закритий 🔒</h1>' +
+      '<p class="task">Розділи відкриваються, коли попередні виконані на 80%. ' +
+      (blk ? "Залишилось <b>" + blk.left + "</b> задач у розділі «" + Game.esc(blk.section.title) +
+             "» (" + blk.done + " / " + blk.need + ")." : "") + '</p>' +
+      '<div class="row"><a class="btn blue" href="index.html">До карти навчання</a></div>';
     return;
   }
 
@@ -750,9 +762,10 @@
     revealAnswer(false);   /* не повторюємо аудіо — воно вже пролунало після задачі */
     var nx = document.getElementById("next");
     var nid = Game.nextLessonId(task.id);
-    var ntask = nid ? Game.taskById(nid) : null;
-    nx.href = nid ? "level.html?id=" + encodeURIComponent(nid) : "index.html";
-    nx.textContent = ntask ? "Далі: " + ntask.title.slice(0, 28) + " →" : "До карти →";
+    var ntask = nid && Game.isUnlocked(nid) ? Game.taskById(nid) : null;
+    nx.href = ntask ? "level.html?id=" + encodeURIComponent(nid) : "index.html";
+    nx.textContent = ntask ? "Далі: " + ntask.title.slice(0, 28) + " →"
+                           : (nid ? "Розділ ще закритий →" : "До карти →");
     nx.style.display = "inline-flex";
     syncHud();
     if (pr.lives <= 0) { Game.toast("Життя закінчились — віднови на карті"); }

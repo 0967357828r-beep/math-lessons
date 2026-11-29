@@ -6,6 +6,10 @@
 <title>Навчання — Тімолінго</title>
 <link rel="stylesheet" href="game.css?v=20261125k">
 <style>
+/* брама розділу — чому розділ закритий */
+.sec-gate { margin: -12px 0 14px; padding: 8px 12px; border-radius: 10px;
+            background: rgba(255,107,87,.12); border: 1px solid rgba(255,107,87,.35);
+            color: #ffb3a6; font-weight: 800; font-size: 12px; }
 /* Анімований супутник на карті уроків — повний зріст, прозорий WebP */
 .timo-mascot { position: fixed; left: 272px; bottom: 6px; width: 120px; z-index: 6;
                pointer-events: none; filter: drop-shadow(0 8px 12px rgba(0,0,0,.45)); }
@@ -121,7 +125,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261127f"></script>
 <script src="avatars.js?v=20261125k"></script>
-<script src="game.js?v=20261129b"></script>
+<script src="game.js?v=20261129c"></script>
 <script>
 (function () {
   var p = Game.load();
@@ -406,6 +410,16 @@
         '<div class="bar"><i style="width:' + Math.round(prog.pct * 100) + '%"></i></div></div>';
       path.appendChild(head);
 
+      /* брама розділу: показуємо, чому розділ закритий і скільки лишилось */
+      if (!Game.sectionUnlocked(p, si)) {
+        var blk = Game.gateBlocker(p);
+        var gate = document.createElement("div");
+        gate.className = "sec-gate";
+        gate.textContent = "🔒 Закритий розділ — спершу «" + (blk ? blk.section.title : "") + "»: " +
+                           (blk ? blk.done + " / " + blk.need + " задач (80% попередніх розділів)" : "");
+        path.appendChild(gate);
+      }
+
       var sub = document.createElement("div");
       sub.className = "sec-sub";
       sub.textContent = sec.sub;
@@ -420,7 +434,7 @@
         var task = byId[id];
         if (!task) { return; }
         var done = Game.isDone(p, id);
-        var open = (seqIdx === 0 || Game.isDone(p, Game.SEQ[seqIdx - 1].id)) && p.lives > 0;
+        var open = Game.lessonOpen(p, seqIdx);   /* брама розділу + послідовність + серця */
         var perfect = Game.isPerfect(p, id);
         var repeated = Game.isRepeat(p, id);
         var chest = chests.filter(function (c) { return c.i === seqIdx; })[0];
@@ -429,7 +443,7 @@
         step.className = "step o" + (li % 4);
 
         if (chest && !chest.opened) {
-          var reachable = seqIdx === 0 || Game.isDone(p, Game.SEQ[seqIdx - 1].id);
+          var reachable = Game.lessonOpen(p, seqIdx);
           var cb = document.createElement("button");
           cb.className = "lvl chest" + (reachable ? "" : " locked");
           cb.innerHTML = '<div class="dot"><img src="art/icon_chest.webp?v=20261125k" class="ico" alt=""></div>' +
@@ -471,7 +485,7 @@
       var tnode = document.createElement(tdone ? "button" : "div");
       tnode.className = "lvl trophy" + (tdone ? " done" : " locked");
       tnode.innerHTML = '<div class="dot"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><path d="M20 7h24v11a12 12 0 0 1-24 0z" fill="#f7b500"/><path d="M20 11h-7a9 9 0 0 0 9 9" fill="none" stroke="#e09b00" stroke-width="4" stroke-linecap="round"/><path d="M44 11h7a9 9 0 0 1-9 9" fill="none" stroke="#e09b00" stroke-width="4" stroke-linecap="round"/><rect x="29" y="30" width="6" height="9" rx="1" fill="#e09b00"/><rect x="21" y="39" width="22" height="6" rx="2" fill="#d18f00"/><rect x="16" y="45" width="32" height="9" rx="3" fill="#b37400"/><path d="M27 12h4v10a4 4 0 0 1-4-4z" fill="#ffd54f" opacity=".85"/></svg></div><div class="cap">Кубок розділу</div>' +
-        '<div class="st">' + (tdone ? "+15 💎" : tp.done + " / " + tp.total) + '</div>';
+        '<div class="st">' + (tdone ? "+" + Game.cupReward(sec.ids.length) + " 💎" : tp.done + " / " + tp.total) + '</div>';
       if (tdone) {
         tnode.addEventListener("click", function () {
           Game.toast("Кубок розділу «" + sec.title + "» вже в колекції 🏆");
