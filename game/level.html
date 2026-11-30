@@ -95,7 +95,7 @@
 <div class="toast" id="toast"></div>
 <script src="train_bank.js?v=20261129d"></script>
 <script src="tasks.js?v=20261127f"></script>
-<script src="game.js?v=20261130a"></script>
+<script src="game.js?v=20261130b"></script>
 <script>
 (function () {
   Game.renderSidebar("learn");
@@ -299,7 +299,7 @@
         Game.toast("💡 " + fr.n + ": підказка безкоштовна");
         return true;
       }
-      if (p.gems < 2) { Game.toast("Не вистачає кристалів 💎 Розвʼяжи задачу з першої спроби — там найбільше 💎"); return false; }
+      if (p.gems < 2) { Game.toast("Не вистачає кристалів 💎 Пройди кілька задач або тренування — і повертайся"); return false; }
       Game.addGems(-2); bought = true;
       Game.syncHud();
       b.innerHTML = "🔊 Повторити підказку";
@@ -446,7 +446,7 @@
     var stars = lessonReward.tier > 1 ? " · " + new Array(lessonReward.tier + 1).join("⭐") : "";
     var why = lessonReward.card === "gold" ? " — з першої спроби, сам!"
             : lessonReward.card === "silver" ? " — друга спроба теж рахується"
-            : " — з підказкою; наступного разу без неї буде більше";
+            : " — з підказкою";
     msg("Правильно! +" + lessonReward.gems + " 💎" + stars + why);
     cardDrop(lessonReward.card);
     revealAnswer(true);   /* розв'язок звучить одразу після задачі, ще до прикладів */

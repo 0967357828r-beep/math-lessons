@@ -12,7 +12,8 @@
   var DIFF = { review: 1, add: 1, mul: 1, share: 1, money: 1, units: 1,
                time: 2, logic: 2, multi: 2, mul2: 2, add2: 2, brk1: 2, brk2: 2,
                compound: 3, big3: 3, big4: 3, swamp: 3, brk3: 3, brk4: 3, brk5: 3 };
-  var GEM_TIER = [0, 6, 9, 12];         /* 💎 за першу спробу без купівлі підказки */
+  var GEM_TIER = [0, 6, 9, 12];         /* 💎 за першу спробу без купівлі підказки — легасі, ставку задає LESSON_GEMS */
+  var LESSON_GEMS = 3;                  /* 💎 за кожну правильну відповідь у задачі (30.11.2026) */
   var SHOP = [
     { id: "leaf", icon: "art/icon_leaf.webp?v=20261120b", avatar: "art/avatar_leaf.webp?v=20261120b", name: "Листок", cost: 10 },
     { id: "mushroom", icon: "art/shop_mushroom.webp?v=20261120b", avatar: "art/avatar_mushroom.webp?v=20261120b", name: "Мухомор", cost: 15 },
@@ -418,7 +419,7 @@
   }
 
   /* ---------- нагорода за ОДНУ задачу (урок = одна задача) ----------
-     платимо за якість першої спроби, а не за кількість кліків */
+     пласка ставка 3 💎 за правильну відповідь; спроба впливає лише на картку */
   function tierOf(id) {
     var pos = positionOf(id);
     if (!pos) { return 1; }
@@ -427,16 +428,17 @@
   function taskReward(id, opts) {
     opts = opts || {};
     var tier = tierOf(id);
-    var base = GEM_TIER[tier] || 6;
     var al = load().album || {};
-    var gems, card;
+    /* 3 💎 за кожну правильну відповідь у задачі (30.11.2026 — Пан Роман);
+       спроба й куплена підказка на суму не впливають, змінюється лише картка */
+    var gems = LESSON_GEMS, card;
     if (opts.repeat) {
-      /* повторна задача зі «Слабких місць» платиться, але двічі ту саму не зіграти */
-      gems = al[id] === "gold" ? 2 : 8;
+      /* повторна задача зі «Слабких місць» — та сама ставка, але двічі 🥇 не зіграти */
+      gems = al[id] === "gold" ? 2 : LESSON_GEMS;
       card = opts.first ? "gold" : "bronze";
-    } else if (opts.assist) { gems = Math.round(base * 0.3); card = "bronze"; }
-    else if (opts.first) { gems = base; card = "gold"; }
-    else { gems = Math.round(base * 0.5); card = "silver"; }
+    } else if (opts.assist) { card = "bronze"; }
+    else if (opts.first) { card = "gold"; }
+    else { card = "silver"; }
     return { gems: gems, xp: opts.first ? 2 : 1, card: card, tier: tier };
   }
   /* картка-жабка в Альбом: найкраща зібрана ранність лишається */
@@ -1863,7 +1865,7 @@
     isDone: isDone, isPerfect: isPerfect, gemsOf: gemsOf, sectionProgress: sectionProgress,
     awardLesson: awardLesson, awardPractice: awardPractice, addGems: addGems,
     taskReward: taskReward, tierOf: tierOf, addCard: addCard, albumStats: albumStats,
-    cupReward: cupReward, CUP_GEMS: CUP_GEMS, GEM_TIER: GEM_TIER, DIFF: DIFF,
+    cupReward: cupReward, CUP_GEMS: CUP_GEMS, LESSON_GEMS: LESSON_GEMS, GEM_TIER: GEM_TIER, DIFF: DIFF,
     SECTION_GATE: SECTION_GATE, gateNeed: gateNeed, sectionUnlocked: sectionUnlocked,
     lessonOpen: lessonOpen, isUnlocked: isUnlocked, gateBlocker: gateBlocker,
     finishPracticeRound: finishPracticeRound, loseLife: loseLife,
