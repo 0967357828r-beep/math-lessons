@@ -456,8 +456,9 @@
     });
     return { total: g + s + b, gold: g, silver: s, bronze: b };
   }
-  /* кубок розділу платиться за розміром розділу */
-  function cupReward(size) { return 4 + Math.round(size / 3); }
+  /* кубок розділу — фіксована нагорода 15 💎 за кожен пройдений розділ */
+  var CUP_GEMS = 15;
+  function cupReward(size) { return CUP_GEMS; }
   /* ---------- брама розділу: наступний розділ відкривається після 80% попереднього ---------- */
   var SECTION_GATE = 0.8;
   function gateNeed(total) { return Math.max(1, Math.ceil(total * SECTION_GATE)); }
@@ -648,7 +649,7 @@
   /* тренування: XP за правильні відповіді, життя не знімаються */
   function awardPractice(correct, mode) {
     var p = load();
-    var xp = correct ? 3 : 0;   // 3 XP за правильну відповідь (29.11.2026 — Пан Роман); зілля подвоєння НЕ діє на тренування
+    var xp = correct ? 5 : 0;   // 5 XP за правильну відповідь (30.11.2026 — Пан Роман); зілля подвоєння НЕ діє на тренування
     if (xp) {
       p.xp += xp;
       p.weekXp += xp;
@@ -1862,7 +1863,7 @@
     isDone: isDone, isPerfect: isPerfect, gemsOf: gemsOf, sectionProgress: sectionProgress,
     awardLesson: awardLesson, awardPractice: awardPractice, addGems: addGems,
     taskReward: taskReward, tierOf: tierOf, addCard: addCard, albumStats: albumStats,
-    cupReward: cupReward, GEM_TIER: GEM_TIER, DIFF: DIFF,
+    cupReward: cupReward, CUP_GEMS: CUP_GEMS, GEM_TIER: GEM_TIER, DIFF: DIFF,
     SECTION_GATE: SECTION_GATE, gateNeed: gateNeed, sectionUnlocked: sectionUnlocked,
     lessonOpen: lessonOpen, isUnlocked: isUnlocked, gateBlocker: gateBlocker,
     finishPracticeRound: finishPracticeRound, loseLife: loseLife,
