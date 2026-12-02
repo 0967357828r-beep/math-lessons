@@ -439,7 +439,7 @@
     } else if (opts.assist) { card = "bronze"; }
     else if (opts.first) { card = "gold"; }
     else { card = "silver"; }
-    return { gems: gems, xp: opts.first ? 2 : 1, card: card, tier: tier };
+    return { gems: gems, xp: 5, card: card, tier: tier };
   }
   /* картка-жабка в Альбом: найкраща зібрана ранність лишається */
   var CARD_RANK = { gold: 3, silver: 2, bronze: 1 };
@@ -539,7 +539,7 @@
     p.bestCombo = Math.max(p.bestCombo || 0, combo);
     var comboBonus = comboBonusOf(combo);
     if (comboBonus) { gems += comboBonus; }
-    var xp = rw.xp * boostMul(p);   // перша спроба = 2 XP; зілля подвоєння ×2
+    var xp = rw.xp * boostMul(p);   // пласко 5 XP за правильну відповідь (2.12.2026); зілля подвоєння ×2
     p.xp += xp;
     p.weekXp += xp;
     var t = todayStr();
