@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Тренування — Тімолінго</title>
-<link rel="stylesheet" href="game.css?v=20261203a">
+<link rel="stylesheet" href="game.css?v=20261203b">
 <style>
   .modes { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 18px; }
   .mode { border: 2px solid #e5e5e5; border-bottom-width: 4px; background: #fff; border-radius: 14px;
@@ -75,9 +75,9 @@
 </main>
 
 <div class="toast" id="toast"></div>
-<script src="train_bank.js?v=20261203a"></script>
+<script src="train_bank.js?v=20261203b"></script>
 <script src="train_bank_brackets.js?v=20261127e"></script>
-<script src="game.js?v=20261203a"></script>
+<script src="game.js?v=20261203b"></script>
 <script>
 (function () {
   Game.renderSidebar("train");
@@ -318,6 +318,45 @@
     return btns;
   }
 
+  /* Правило для 3 класу: як розв’язати рівняння з невідомим (без готової відповіді) */
+  function xRule(q) {
+    var m = String(q).replace(/\s+/g, " ").match(/^(\d+|x)\s*([+\-·:])\s*(\d+|x)\s*=\s*(\d+)$/);
+    if (!m) { return null; }
+    var L = m[1], op = m[2], R = m[3], res = m[4], what, rule, expr;
+    if (op === "+") {
+      what = L === "x" ? "перший доданок" : "другий доданок";
+      rule = "Щоб знайти доданок, від суми відніми інший доданок.";
+      expr = res + " − " + (L === "x" ? R : L);
+    } else if (op === "-") {
+      if (L === "x") {
+        what = "зменшуване";
+        rule = "Щоб знайти зменшуване, до різниці додай від’ємник.";
+        expr = res + " + " + R;
+      } else {
+        what = "від’ємник";
+        rule = "Щоб знайти від’ємник, від зменшуваного відніми різницю.";
+        expr = L + " − " + res;
+      }
+    } else if (op === "·") {
+      what = L === "x" ? "перший множник" : "другий множник";
+      rule = "Щоб знайти множник, добуток розділи на інший множник.";
+      expr = res + " : " + (L === "x" ? R : L);
+    } else {
+      if (L === "x") {
+        what = "ділене";
+        rule = "Щоб знайти ділене, частку помнож на дільник.";
+        expr = res + " · " + R;
+      } else {
+        what = "дільник";
+        rule = "Щоб знайти дільник, ділене розділи на частку.";
+        expr = L + " : " + res;
+      }
+    }
+    return "1. Невідоме x — це " + what + ".\n" +
+           "2. " + rule + "\n" +
+           "3. Тоді x = " + expr + ". Порахуй і перевір підстановкою.";
+  }
+
   function buildAssist(cur) {
     var row = document.getElementById("assist");
     if (!row) { return; }
@@ -325,6 +364,24 @@
     /* звукова підказка в тренуванні прибрана 21.11.2026 — Пан Роман; лишається тільки 🎲 Варіанти */
     if (cur.type === "cmp") { row.style.display = "none"; return; }
     row.style.display = "flex";
+    if (cur.x) {
+      var ruleBtn = document.createElement("button");
+      ruleBtn.type = "button";
+      ruleBtn.className = "btn ghost";
+      ruleBtn.textContent = "💡 Правило · як розв’язати";
+      var ruleBox = document.createElement("div");
+      ruleBox.style.cssText = "width:100%;display:none;white-space:pre-line;text-align:left;line-height:1.6;" +
+        "font-size:14px;font-weight:700;max-width:430px;margin:4px auto;padding:12px 14px;" +
+        "border:2px solid #ffd166;border-radius:14px;background:rgba(255,209,102,.12);color:#fff2e0";
+      ruleBox.textContent = xRule(cur.q) || "";
+      ruleBtn.addEventListener("click", function () {
+        var show = ruleBox.style.display === "none";
+        ruleBox.style.display = show ? "block" : "none";
+        ruleBtn.textContent = show ? "🙈 Сховати правило" : "💡 Правило · як розв’язати";
+      });
+      row.appendChild(ruleBtn);
+      row.appendChild(ruleBox);
+    }
     var optB = document.createElement("button");
     optB.type = "button";
     optB.className = "btn ghost";
