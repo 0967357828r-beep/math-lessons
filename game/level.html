@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Урок — Тімолінго</title>
-<link rel="stylesheet" href="game.css?v=20261129s4">
+<link rel="stylesheet" href="game.css?v=20261203a">
 <style>
   /* картка-нагорода летить у Альбом одразу після правильної відповіді */
   .card-drop { position:fixed; left:50%; top:62%; transform:translateX(-50%); z-index:60;
@@ -93,9 +93,9 @@
 
 <audio id="ding" preload="auto" src="ding.mp3"></audio>
 <div class="toast" id="toast"></div>
-<script src="train_bank.js?v=20261129d"></script>
-<script src="tasks.js?v=20261127f"></script>
-<script src="game.js?v=20261202a"></script>
+<script src="train_bank.js?v=20261203a"></script>
+<script src="tasks.js?v=20261203a"></script>
+<script src="game.js?v=20261203a"></script>
 <script>
 (function () {
   Game.renderSidebar("learn");
@@ -340,7 +340,12 @@
     return b;
   }
 
-  var steps = [{ type: "main" }, { type: "finish" }];
+  var steps = [{ type: "main" }];
+  /* x-рівняння — окремий крок у 40 уроках хвоста курсу, платить 12 💎 (максимальна ставка) */
+  if (task.xq && task.xa !== undefined && !trial) {
+    steps.push({ type: "num", q: task.xq, a: task.xa, x: true });
+  }
+  steps.push({ type: "finish" });
   var totalQuestions = steps.filter(function (s) { return s.type !== "finish"; }).length;
   var si = 0, attempts = 0, wrongAny = false, outOfLives = false, submitCurrent = null;
 
@@ -750,8 +755,8 @@
     var typed = "";
     var stage = document.getElementById("stage");
     stage.innerHTML = '<div class="step-label">Крок ' + (si + 1) + ' з ' + totalQuestions +
-      (st.again ? ' · повторення помилки' : ' · приклад') + '</div>' +
-      '<div class="kbig">' + Game.esc(st.q) + ' <span style="color:#afafaf">=</span></div>' +
+      (st.x ? ' · x-рівняння · +12 💎' : (st.again ? ' · повторення помилки' : ' · приклад')) + '</div>' +
+      '<div class="kbig">' + Game.esc(st.q) + (st.q.indexOf("=") > -1 ? "" : ' <span style="color:#afafaf">=</span>') + '</div>' +
       '<div class="kanswer" id="kanswer">&nbsp;</div>' +
       '<div class="kpad">' +
         [1,2,3,4,5,6,7,8,9].map(function (n) { return '<button type="button" data-k="' + n + '">' + n + '</button>'; }).join("") +
@@ -778,9 +783,11 @@
         box.className = "kanswer ok";
         playDing();
         if (st.again) { Game.clearMistake(st.q); }
-        if (!trial) { Game.addGems(3); }
+        var gemGain = st.x ? 12 : 3;
+        if (!trial) { Game.addGems(gemGain); }
         syncHud();
-        msg(trial ? "Правильно! 🌉 (проба — без кристалів)" : "Правильно! +1 крок · +3 💎");
+        msg(trial ? "Правильно! 🌉 (проба — без кристалів)"
+                  : ("Правильно! +1 крок · +" + gemGain + " 💎" + (st.x ? " за x-рівняння" : "")));
         advance();
       } else {
         if (!trial) { wrongAny = true; }
