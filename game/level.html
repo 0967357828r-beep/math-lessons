@@ -30,7 +30,7 @@
   .kanswer.ok { border-color:#58cc02; color:#3f8000; background:#f0fff4; }
   .kanswer.bad { border-color:#ff4b4b; color:#ea2b2b; background:#fff5f5; }
   .xpath { display:flex; flex-direction:column; align-items:center; gap:8px; margin:10px 0 4px; }
-  .xp-row { display:flex; align-items:center; justify-content:center; gap:8px; font-family:inherit; font-size:22px; font-weight:900; color:#3c3c3c; }
+  .xp-row { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px; font-family:inherit; font-size:22px; font-weight:900; color:#3c3c3c; }
   .xp-x { color:#ff6b57; font-size:24px; }
   .xp-eq { color:#afafaf; }
   .xp-opwrap { display:inline-flex; gap:4px; border:3px dashed #cfcfcf; border-radius:12px; padding:4px; background:#fafafa; }
@@ -805,8 +805,8 @@
   function xpathHTML() {
     return '<div class="xpath">' +
       '<div class="xp-row"><b class="xp-x">x</b><span class="xp-eq">=</span>' +
-      '<input class="xp-cell xp-ans" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="відповідь x"></div>' +
-      '<div class="xp-row"><span class="xp-opwrap" role="radiogroup" aria-label="знак дії">' +
+      '<input class="xp-cell xp-ans" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="відповідь x">' +
+      '<span class="xp-opwrap" role="radiogroup" aria-label="знак дії">' +
       '<button type="button" class="xp-op-btn" data-sym="+">+</button>' +
       '<button type="button" class="xp-op-btn" data-sym="−">−</button>' +
       '<button type="button" class="xp-op-btn" data-sym="·">·</button>' +
@@ -830,8 +830,8 @@
     var opState = "";
     function mark(el, cls) { if (!el) { return; } el.classList.remove("ok", "bad"); if (cls) { el.classList.add(cls); } }
     function setOp(sym) {
-      opState = sym;
-      opBtns.forEach(function (b) { b.classList.toggle("sel", b.getAttribute("data-sym") === sym); });
+      opState = xsignNorm(sym) || String(sym);
+      opBtns.forEach(function (b) { b.classList.toggle("sel", xsignNorm(b.getAttribute("data-sym")) === opState); });
       mark(opWrap, "");
     }
     opBtns.forEach(function (b) {
@@ -843,9 +843,45 @@
         mark(inp, "");
       });
     });
+    /* набір з екранної клавіатури: цифра йде в активну клітинку, інакше — у першу порожню */
+    function firstEmpty() {
+      if (!String(ansIn.value)) { return ansIn; }
+      if (!numIn.value) { return numIn; }
+      if (!resIn.value) { return resIn; }
+      return resIn;
+    }
+    function activeCell() {
+      var ae = document.activeElement;
+      if (ae && ae.classList && ae.classList.contains("xp-cell") && wrap.contains(ae)) { return ae; }
+      return firstEmpty();
+    }
+    function putDigit(v) {
+      var cell = activeCell();
+      cell.focus();
+      if (cell.value.length >= 4) { return; }
+      cell.value = cell.value + v;
+      mark(cell, "");
+    }
+    function backspace() {
+      var ae = document.activeElement, cell = null, order = [ansIn, numIn, resIn];
+      if (ae && ae.classList && ae.classList.contains("xp-cell") && wrap.contains(ae)) { cell = ae; }
+      if (!cell) { cell = resIn.value ? resIn : (numIn.value ? numIn : ansIn); }
+      else if (!cell.value) {
+        var i = order.indexOf(cell);
+        if (i > 0) { cell = order[i - 1]; }
+      }
+      cell.focus();
+      cell.value = cell.value.slice(0, -1);
+      mark(cell, "");
+    }
     ansIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); window.__xpSubmit && window.__xpSubmit(); } });
+    Array.prototype.forEach.call([numIn, resIn], function (inp) {
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); window.__xpSubmit && window.__xpSubmit(); } });
+    });
     return {
       setSign: function (v) { var n = xsignNorm(v); if (n) { setOp(n); } },
+      typeDigit: putDigit,
+      backspace: backspace,
       validate: function () {
         var info = xpathParse(getQ());
         if (!info) { return null; }
@@ -1035,7 +1071,11 @@
         var v = k.getAttribute("data-k");
         if (v === "ok") { submitCurrent(); return; }
         if (v === "sign") { if (xpathCtl) { xpathCtl.setSign(k.getAttribute("data-sign")); } return; }
-        if (xpathCtl) { xpathCtl.focusFirstEmpty(); return; }
+        if (xpathCtl) {
+          if (v === "back") { xpathCtl.backspace(); return; }
+          if (/^\d$/.test(v)) { xpathCtl.typeDigit(v); return; }
+          xpathCtl.focusFirstEmpty(); return;
+        }
         if (v === "back") { typed = typed.slice(0, -1); }
         else if (typed.length < 4) { typed += v; }
         upd();
@@ -1142,6 +1182,9 @@
 
   document.addEventListener("keydown", function (e) {
     if (!submitCurrent) { return; }
+    /* друкуємо в комірці поля розв'язку — не перехоплюємо клавіші */
+    var ae = document.activeElement;
+    if (ae && ae.classList && (ae.classList.contains("xp-cell") || ae.classList.contains("xp-op"))) { return; }
     if (e.key >= "0" && e.key <= "9") { e.preventDefault(); return; }
     if (e.key === "Enter") { submitCurrent(); e.preventDefault(); }
   });
