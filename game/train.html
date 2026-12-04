@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Тренування — Тімолінго</title>
-<link rel="stylesheet" href="game.css?v=20261203c">
+<link rel="stylesheet" href="game.css?v=20261204g">
 <style>
   .modes { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 18px; }
   .mode { border: 2px solid #e5e5e5; border-bottom-width: 4px; background: #fff; border-radius: 14px;
@@ -59,19 +59,17 @@
   .xp-row { display:flex; align-items:center; justify-content:center; gap:8px; font:900 22px inherit; color:#3c3c3c; }
   .xp-x { color:#ff6b57; font-size:24px; }
   .xp-eq { color:#afafaf; }
-  .xp-op { font-family:inherit; font-size:20px; font-weight:900; color:#1cb0f6; background:#fafafa;
-           border:3px dashed #cfcfcf; border-radius:12px; padding:8px 2px; min-width:54px; text-align:center;
-           cursor:pointer; -webkit-appearance:none; appearance:none; }
+  .xp-opwrap { display:inline-flex; gap:4px; border:3px dashed #cfcfcf; border-radius:12px; padding:4px; background:#fafafa; }
+  .xp-op-btn { font-family:inherit; font-size:20px; font-weight:900; color:#777; background:#fff;
+               border:2px solid #e5e5e5; border-radius:9px; min-width:40px; height:38px; cursor:pointer; }
+  .xp-op-btn.sel { background:#1cb0f6; border-color:#1899d6; color:#fff; }
+  .xp-opwrap.ok { border-style:solid; border-color:#58cc02; background:#f0fff4; }
+  .xp-opwrap.bad { border-style:solid; border-color:#ff4b4b; background:#fff5f5; }
   .xp-cell { width:76px; height:46px; text-align:center; font-family:inherit; font-size:22px; font-weight:900;
              color:#1cb0f6; background:#fafafa; border:3px dashed #cfcfcf; border-radius:12px; outline:none; }
   .xp-cell:focus, .xp-op:focus { border-style:solid; border-color:#1cb0f6; background:#ddf4ff; }
   .xp-cell.ok, .xp-op.ok { border-style:solid; border-color:#58cc02; color:#3f8000; background:#f0fff4; }
   .xp-cell.bad, .xp-op.bad { border-style:solid; border-color:#ff4b4b; color:#ea2b2b; background:#fff5f5; }
-  .xp-sign { min-width:64px; cursor:text; outline:none; }
-  .xpay { display:flex; justify-content:center; margin-top:2px; }
-  .xpay button { font-family:inherit; font-size:13px; font-weight:900; padding:6px 12px; border-radius:12px;
-                 border:2px solid #ffd166; color:#8a6100; background:#fff8e1; cursor:pointer; }
-  .xpay button:disabled { opacity:.55; cursor:default; }
   .key.ksign, .kpad button.ksign { background:#1cb0f6 !important; color:#fff !important; border-color:#1899d6 !important; }
   .key.ksign, .kpad button.ksign { background:#1cb0f6 !important; color:#fff !important; border-color:#1899d6 !important; }
 </style>
@@ -399,11 +397,14 @@
     return '<div class="xpath">' +
       '<div class="xp-row"><b class="xp-x">x</b><span class="xp-eq">=</span>' +
       '<input class="xp-cell xp-ans" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="відповідь x"></div>' +
-      '<div class="xp-row"><input class="xp-op xp-sign" inputmode="text" maxlength="1" autocomplete="off" spellcheck="false" placeholder="?" aria-label="знак оберненої дії">' +
+      '<div class="xp-row"><span class="xp-opwrap" role="radiogroup" aria-label="знак дії">' +
+      '<button type="button" class="xp-op-btn" data-sym="+">+</button>' +
+      '<button type="button" class="xp-op-btn" data-sym="−">−</button>' +
+      '<button type="button" class="xp-op-btn" data-sym="·">·</button>' +
+      '<button type="button" class="xp-op-btn" data-sym=":">:</button></span>' +
       '<input class="xp-cell" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="число">' +
       '<span class="xp-eq">=</span>' +
       '<input class="xp-cell" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="результат"></div>' +
-      '<div class="xpay"><button type="button" class="xp-sign-buy">🔓 Показати знак · 2 💎</button></div>' +
       '</div>';
   }
 
@@ -412,18 +413,20 @@
   function xpathWire(root, getQ, getA) {
     var wrap = root.querySelector(".xpath");
     if (!wrap || !xpathParse(getQ())) { return null; }
-    var signIn = wrap.querySelector(".xp-sign");
-    var buyB = wrap.querySelector(".xp-sign-buy");
+    var opWrap = wrap.querySelector(".xp-opwrap");
+    var opBtns = Array.prototype.slice.call(wrap.querySelectorAll(".xp-op-btn"));
     var ansIn = wrap.querySelector(".xp-ans");
     var cells = Array.prototype.slice.call(wrap.querySelectorAll(".xp-cell:not(.xp-ans)"));
     var numIn = cells[0], resIn = cells[1];
-    var bought = false;
+    var opState = "";
     function mark(el, cls) { if (!el) { return; } el.classList.remove("ok", "bad"); if (cls) { el.classList.add(cls); } }
-    function show(s) { signIn.value = s === "-" ? "\u2212" : s; }
-    signIn.addEventListener("input", function () {
-      var n = xsignNorm(signIn.value);
-      if (n) { show(n); } else if (signIn.value) { signIn.value = ""; }
-      mark(signIn, "");
+    function setOp(sym) {
+      opState = sym;
+      opBtns.forEach(function (b) { b.classList.toggle("sel", b.getAttribute("data-sym") === sym); });
+      mark(opWrap, "");
+    }
+    opBtns.forEach(function (b) {
+      b.addEventListener("click", function () { setOp(b.getAttribute("data-sym")); numIn.focus(); });
     });
     Array.prototype.forEach.call([numIn, resIn, ansIn], function (inp) {
       inp.addEventListener("input", function () {
@@ -431,50 +434,31 @@
         mark(inp, "");
       });
     });
-    if (buyB) {
-      buyB.addEventListener("click", function () {
-        if (bought) { return; }
-        var info = xpathParse(getQ());
-        if (!info) { return; }
-        var p = Game.load();
-        if ((p.gems || 0) < 2) { Game.toast("Треба 2 💎 — знак можна написати самому"); return; }
-        Game.addGems(-2);
-        Game.syncHud();
-        show(info.inv);
-        bought = true;
-        buyB.textContent = "🔓 Знак відкрито";
-        buyB.disabled = true;
-        Game.toast("Знак показано · −2 💎");
-        numIn.focus();
-      });
-    }
     ansIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); window.__xpSubmit && window.__xpSubmit(); } });
     return {
-      setSign: function (v) { var n = xsignNorm(v); if (!n) { return; } show(n); mark(signIn, ""); },
+      setSign: function (v) { var n = xsignNorm(v); if (n) { setOp(n); } },
       validate: function () {
         var info = xpathParse(getQ());
         if (!info) { return null; }
-        var typed = xsignNorm(signIn.value);
-        var opOk = typed !== "" && typed === info.inv;
+        var opOk = opState !== "" && opState === info.inv;
         var numOk = numIn.value === info.known;
         var resOk = resIn.value === info.res;
         var ansOk = String(ansIn.value) === String(getA());
-        mark(signIn, opOk ? "ok" : (typed ? "bad" : ""));
+        mark(opWrap, opOk ? "ok" : (opState ? "bad" : ""));
         mark(numIn, numOk ? "ok" : (numIn.value ? "bad" : ""));
         mark(resIn, resOk ? "ok" : (resIn.value ? "bad" : ""));
         mark(ansIn, ansOk ? "ok" : (ansIn.value ? "bad" : ""));
         return { ok: opOk && numOk && resOk && ansOk,
-                 empty: !typed || !numIn.value || !resIn.value || !String(ansIn.value) };
+                 empty: !opState || !numIn.value || !resIn.value || !String(ansIn.value) };
       },
       focusFirstEmpty: function () {
         if (!String(ansIn.value)) { ansIn.focus(); return; }
-        if (!xsignNorm(signIn.value)) { signIn.focus(); return; }
+        if (!opState) { opBtns[0].focus(); return; }
         if (!numIn.value) { numIn.focus(); return; }
         resIn.focus();
       },
     };
   }
-
   /* Правило для 3 класу: як розв’язати рівняння з невідомим (без готової відповіді) */
   function xRule(q) {
     var m = String(q).replace(/\s+/g, " ").match(/^(\d+|x)\s*([+\-·:])\s*(\d+|x)\s*=\s*(\d+)$/);
