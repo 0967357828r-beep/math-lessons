@@ -95,7 +95,7 @@
 <div class="toast" id="toast"></div>
 <script src="train_bank.js?v=20261203c"></script>
 <script src="tasks.js?v=20261204a"></script>
-<script src="game.js?v=20261204d"></script>
+<script src="game.js?v=20261204a"></script>
 <script>
 (function () {
   Game.renderSidebar("learn");
@@ -834,7 +834,7 @@
     var typed = "";
     var stage = document.getElementById("stage");
     stage.innerHTML = '<div class="step-label">Крок ' + (si + 1) + ' з ' + totalQuestions +
-      (st.x ? ' · x-рівняння · +15 💎' : (st.again ? ' · повторення помилки' : ' · приклад')) + '</div>' +
+      (st.x ? ' · x-рівняння · +12 💎' : (st.again ? ' · повторення помилки' : ' · приклад')) + '</div>' +
       '<div class="kbig">' + Game.esc(st.q) + (st.q.indexOf("=") > -1 ? "" : ' <span style="color:#afafaf">=</span>') + '</div>' +
       '<div class="kanswer" id="kanswer">&nbsp;</div>' +
       '<div class="kpad">' +
@@ -930,7 +930,7 @@
         if (st.again && !trial) { Game.markXDone(task.id, st.q); }
         playDing();
         if (st.again) { Game.clearMistake(st.q); }
-        var gemGain = st.x ? 15 : Game.LESSON_GEMS;
+        var gemGain = st.x ? 12 : 3;
         if (!trial) { Game.addGems(gemGain); }
         syncHud();
         msg(trial ? "Правильно! 🌉 (проба — без кристалів)"
