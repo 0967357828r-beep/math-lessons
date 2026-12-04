@@ -234,7 +234,9 @@
   function xQuestions() {
     var src = [];
     ["add", "sub", "mul", "div"].forEach(function (k) {
-      bank[k].forEach(function (q) { src.push(q); });
+      bank[k].forEach(function (q) {
+        if (isLight({ q: q.q, a: q.a, key: k })) { src.push(q); }
+      });
     });
     shuffle(src);
     var out = [], seen = {};
@@ -245,6 +247,28 @@
       out.push(q);
     }
     return out;
+  }
+
+  /* легкі приклади: малі числа; якщо в режимі замало — додаємо решту банку */
+  function lightCap(m) {
+    if (m === "big") { return 300; }   /* «Великі числа» лишаються великими, але не 3585 */
+    return 100;
+  }
+  function isLight(it) {
+    var m = it.key || mode;
+    var raw = it.q != null ? it.q : ((it.l || "") + " " + (it.r || ""));
+    var ns = (String(raw).match(/\d+/g) || []).map(Number);
+    var ans = Number(it.a != null ? it.a : it.ans);
+    if (m === "mul" || m === "x") {
+      /* таблиця множення: множники до 10, добуток до 100 */
+      if (m === "mul" && ns.length && Math.max.apply(null, ns) > 10) { return false; }
+      if (m === "mul" && isFinite(ans) && ans > 100) { return false; }
+      if (m === "mul") { return true; }
+    }
+    var cap = lightCap(m);
+    var all = ns.concat(isFinite(ans) ? [ans] : []);
+    if (!all.length) { return true; }
+    return Math.max.apply(null, all) <= cap;
   }
 
   function pickQuestions(m) {
@@ -269,6 +293,12 @@
       }).slice(0, R);
     } else {
       bank[m].forEach(function (q) { pool.push({ type: "num", key: m, q: q.q, a: q.a, gems: q.gems }); });
+    }
+    var light = pool.filter(function (it) { return isLight(it); });
+    if (light.length >= R) { pool = light; }
+    else if (light.length) {
+      var heavy = pool.filter(function (it) { return !isLight(it); });
+      pool = light.concat(heavy);
     }
     for (var i = pool.length - 1; i > 0; i--) {
       var j = Math.floor(Math.random() * (i + 1));
