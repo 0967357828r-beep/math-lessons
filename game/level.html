@@ -800,33 +800,34 @@
   }
 
   function xpathParse(q) {
-    var m = String(q).replace(/\s+/g, " ").match(/^(\d+|x)\s*([+\-·:])\s*(\d+|x)\s*=\s*(\d+)$/);
+    var m = String(q).replace(/\s+/g, " ").match(/^(\d+|x)\s*([+\-\u00b7:])\s*(\d+|x)\s*=\s*(\d+)$/);
     if (!m) { return null; }
-    var L = m[1], op = m[2], R = m[3], res = m[4], known, inv;
-    if (op === "+") { known = (L === "x" ? R : L); inv = "-"; }
+    var L = m[1], op = m[2], R = m[3], res = +m[4], A, B, inv, C;
+    if (op === "+") { B = (L === "x") ? +R : +L; A = res; inv = "-"; C = A - B; }
     else if (op === "-") {
-      if (L === "x") { known = R; inv = "+"; }
-      else { known = L; inv = "-"; }
-    } else if (op === "\u00b7") { known = (L === "x" ? R : L); inv = ":"; }
+      if (L === "x") { A = res; B = +R; inv = "+"; C = A + B; }
+      else { A = +L; B = res; inv = "-"; C = A - B; }
+    } else if (op === "\u00b7") { B = (L === "x") ? +R : +L; A = res; inv = ":"; C = A / B; }
     else {
-      if (L === "x") { known = R; inv = "\u00b7"; }
-      else { known = L; inv = ":"; }
+      if (L === "x") { A = res; B = +R; inv = "\u00b7"; C = A * B; }
+      else { A = +L; B = res; inv = ":"; C = A / B; }
     }
-    return { known: String(known), res: String(res), inv: inv };
+    if (!isFinite(C) || C < 0 || C !== Math.floor(C)) { return null; }
+    return { a: String(A), b: String(B), inv: inv, c: String(C) };
   }
 
   function xpathHTML() {
     return '<div class="xpath">' +
       '<div class="xp-row"><b class="xp-x">x</b><span class="xp-eq">=</span>' +
-      '<input class="xp-cell xp-ans" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="відповідь x"></div>' +
+      '<input class="xp-cell xp-ans" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="число з правої частини"></div>' +
       '<div class="xp-row"><span class="xp-opwrap" role="radiogroup" aria-label="знак дії">' +
       '<button type="button" class="xp-op-btn" data-sym="+">+</button>' +
       '<button type="button" class="xp-op-btn" data-sym="−">−</button>' +
       '<button type="button" class="xp-op-btn" data-sym="·">·</button>' +
       '<button type="button" class="xp-op-btn" data-sym=":">:</button></span>' +
-      '<input class="xp-cell" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="число">' +
+      '<input class="xp-cell" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="друге відоме число">' +
       '<span class="xp-eq">=</span>' +
-      '<input class="xp-cell" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="результат"></div>' +
+      '<input class="xp-cell" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="відповідь x"></div>' +
       '</div>';
   }
 
@@ -868,12 +869,27 @@
       if (ae && ae.classList && ae.classList.contains("xp-cell") && wrap.contains(ae)) { return ae; }
       return firstEmpty();
     }
+    /* скільки цифр має бути в клітинці — рівно стільки, скільки в потрібному числі */
+    function expectOf(cell) {
+      var info = xpathParse(getQ());
+      if (!info) { return 4; }
+      if (cell === ansIn) { return Math.max(1, info.a.length); }
+      if (cell === numIn) { return Math.max(1, info.b.length); }
+      return Math.max(1, info.c.length);
+    }
     function putDigit(v) {
       var cell = activeCell();
       cell.focus();
-      if (cell.value.length >= 4) { return; }
+      if (cell.value.length >= expectOf(cell)) { return; }
       cell.value = cell.value + v;
       mark(cell, "");
+      /* набрали потрібну кількість цифр — перескакуємо в наступну порожню клітинку */
+      if (cell.value.length >= expectOf(cell)) {
+        var order = [ansIn, numIn, resIn], i = order.indexOf(cell);
+        for (var k = i + 1; k < order.length; k++) {
+          if (!order[k].value) { order[k].focus(); break; }
+        }
+      }
     }
     function backspace() {
       var ae = document.activeElement, cell = null, order = [ansIn, numIn, resIn];
@@ -898,16 +914,16 @@
       validate: function () {
         var info = xpathParse(getQ());
         if (!info) { return null; }
-        var opOk = opState !== "" && opState === info.inv;
-        var numOk = numIn.value === info.known;
-        var resOk = resIn.value === info.res;
-        var ansOk = String(ansIn.value) === String(getA());
-        mark(opWrap, opOk ? "ok" : (opState ? "bad" : ""));
-        mark(numIn, numOk ? "ok" : (numIn.value ? "bad" : ""));
-        mark(resIn, resOk ? "ok" : (resIn.value ? "bad" : ""));
-        mark(ansIn, ansOk ? "ok" : (ansIn.value ? "bad" : ""));
-        return { ok: opOk && numOk && resOk && ansOk,
-                 empty: !opState || !numIn.value || !resIn.value || !String(ansIn.value) };
+        var complete = !!opState && !!ansIn.value && !!numIn.value && !!resIn.value;
+        var opOk = opState === info.inv;
+        var aOk = ansIn.value === info.a;
+        var bOk = numIn.value === info.b;
+        var cOk = resIn.value === info.c;
+        var allOk = opOk && aOk && bOk && cOk;
+        /* підсвітка ОДНА на весь розв'язок: або всі клітинки зелені, або всі червоні */
+        var cls = complete ? (allOk ? "ok" : "bad") : "";
+        mark(opWrap, cls); mark(ansIn, cls); mark(numIn, cls); mark(resIn, cls);
+        return { ok: allOk, empty: !complete };
       },
       focusFirstEmpty: function () {
         if (!String(ansIn.value)) { ansIn.focus(); return; }
