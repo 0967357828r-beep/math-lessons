@@ -353,27 +353,9 @@
     if (p.quests.month !== monthKey) { p.quests.month = monthKey; p.quests.monthDone = 0; }
     p.quests.monthDone = p.quests.monthDone || 0;
 
-    /* пониження ліги: 7 днів без уроків — ліга на одну нижче, XP знімається */
-    if (p.last && p.demotedFor !== p.last) {
-      var lastD = new Date(p.last + "T00:00:00");
-      var nowD = new Date(todayStr() + "T00:00:00");
-      var idle = Math.round((nowD - lastD) / 86400000);
-      if (idle >= 7) {
-        var idx = 0;
-        for (var li2 = 0; li2 < LEAGUES.length; li2++) { if ((p.xp || 0) >= LEAGUES[li2].need) { idx = li2; } }
-        var oldXp = p.xp || 0;
-        if (idx > 0) {
-          p.xp = Math.max(0, LEAGUES[idx].need - 1);
-        } else {
-          p.xp = Math.max(0, oldXp - 50);
-        }
-        p.weekXp = Math.min(p.weekXp || 0, p.xp);
-        p.demotedFor = p.last;
-        p.leagueDropNotice = { lost: oldXp - p.xp, days: idle, from: LEAGUES[idx].name,
-                               to: LEAGUES[Math.max(0, idx - (idx > 0 ? 1 : 0))].name };
-        save(p);
-      }
-    }
+    /* пониження ліги: скасовано (Пан Роман, 04.12.2026 — «лігу теж» не знімати);
+       XP лишається назавжди, idle-демоції більше немає */
+
     return p;
   }
   function save(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
@@ -542,7 +524,8 @@
     gems += gemBonusP(p, "lesson").amt;      /* Олеся / Стампі: +💎 за урок */
     p.gems += gems;
     if (p.last !== t) {
-      p.streak = p.last === addDays(t, -1) ? p.streak + 1 : 1;
+      /* серія НЕ згорає: пропуск дня не скидає — або +1, або тримаємо як є (Пан Роман, 04.12.2026) */
+      p.streak = Math.max(p.streak || 0, (p.last === addDays(t, -1) ? (p.streak || 0) + 1 : p.streak || 1));
       p.last = t;
     }
     save(p);
