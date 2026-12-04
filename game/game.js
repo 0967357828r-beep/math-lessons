@@ -766,6 +766,25 @@
     save(p);
   }
   function mistakes(p) { return (p && p.mistakes) || []; }
+  /* x-помилка уроку: зберігається окремо, повертається як крок у тому самому уроці */
+  function markX(taskId, q, a) {
+    var p = load();
+    if (!taskId || !q) { return; }
+    p.mistakes = (p.mistakes || []).filter(function (m) { return !(m.x && m.taskId === taskId); });
+    p.mistakes.unshift({ mode: "x", x: true, taskId: String(taskId), q: String(q).slice(0, 240), a: String(a).slice(0, 120) });
+    if (p.mistakes.length > 40) { p.mistakes.length = 40; }
+    save(p);
+  }
+  /* x-повтор пройдено — позначка done лишається в памʼяті (без нескінченного повторення),
+     але помилка більше не повертається як крок уроку */
+  function markXDone(taskId, q) {
+    var p = load();
+    p.mistakes = (p.mistakes || []).map(function (m) {
+      if (m.x && m.taskId === taskId && m.q === q) { return Object.assign({}, m, { done: true }); }
+      return m;
+    });
+    save(p);
+  }
   function takeMistake(mode) {
     var list = mistakes(load());
     for (var i = 0; i < list.length; i++) { if (list[i].mode === mode) { return list[i]; } }
@@ -946,8 +965,12 @@
     out.mistakes = [];
     var ms = Array.isArray(raw.mistakes) ? raw.mistakes : [];
     for (var mi = 0; mi < Math.min(ms.length, 40); mi++) {
-      if (ms[mi] && ms[mi].q) { out.mistakes.push({ mode: String(ms[mi].mode || "").slice(0, 20),
-                                                    q: String(ms[mi].q).slice(0, 240), a: String(ms[mi].a).slice(0, 120) }); }
+      if (ms[mi] && ms[mi].q) {
+        var mm = { mode: String(ms[mi].mode || "").slice(0, 20),
+                   q: String(ms[mi].q).slice(0, 240), a: String(ms[mi].a).slice(0, 120) };
+        if (ms[mi].x) { mm.x = true; mm.taskId = String(ms[mi].taskId || "").slice(0, 40); if (ms[mi].done) { mm.done = true; } }
+        out.mistakes.push(mm);
+      }
     }
     out.trainAt = {};
     var ta = (raw.trainAt && typeof raw.trainAt === "object") ? raw.trainAt : {};
@@ -1880,7 +1903,7 @@
     toast: toast, esc: esc, positionOf: positionOf, taskById: taskById, nextLessonId: nextLessonId,
     avatarMarkup: avatarMarkup,
     markRepeat: markRepeat, isRepeat: isRepeat, markMistake: markMistake, mistakes: mistakes,
-    takeMistake: takeMistake, clearMistake: clearMistake, lessonSteps: lessonSteps,
+    takeMistake: takeMistake, clearMistake: clearMistake, markX: markX, markXDone: markXDone, lessonSteps: lessonSteps,
     sanitize: sanitize, SECTION_SHADE: SECTION_SHADE, LESSON_MODE: LESSON_MODE,
     shopItems: shopItems, buyItem: buyItem, equipItem: equipItem, SHOP: SHOP, shopIconHTML: shopIconHTML,
     avatarShop: avatarShop, buyAvatar: buyAvatar, selectAvatar: selectAvatar,

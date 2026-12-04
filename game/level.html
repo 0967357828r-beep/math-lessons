@@ -94,8 +94,8 @@
 <audio id="ding" preload="auto" src="ding.mp3"></audio>
 <div class="toast" id="toast"></div>
 <script src="train_bank.js?v=20261203c"></script>
-<script src="tasks.js?v=20261203c"></script>
-<script src="game.js?v=20261203c"></script>
+<script src="tasks.js?v=20261204a"></script>
+<script src="game.js?v=20261204a"></script>
 <script>
 (function () {
   Game.renderSidebar("learn");
@@ -344,6 +344,9 @@
   /* x-рівняння — окремий крок у 40 уроках хвоста курсу, платить 12 💎 (максимальна ставка) */
   if (task.xq && task.xa !== undefined && !trial) {
     steps.push({ type: "num", q: task.xq, a: task.xa, x: true });
+    /* Помилка в x-кроці повертається як крок у тому самому уроці наступного разу */
+    var xm = (Game.mistakes(Game.load()) || []).filter(function (m) { return m.x && m.taskId === task.id; })[0];
+    if (xm) { steps.push({ type: "num", q: xm.q, a: xm.a, x: true, again: true }); }
   }
   steps.push({ type: "finish" });
   var totalQuestions = steps.filter(function (s) { return s.type !== "finish"; }).length;
@@ -444,6 +447,10 @@
     var r = (btnEl || document.getElementById("manswer")).getBoundingClientRect();
     confetti(r.left + r.width / 2, r.top + r.height / 2);
     Game.clearMistake(task.text);
+    /* x-помилка цього уроку зникає, коли головна задача правильна */
+    var px = Game.load();
+    px.mistakes = (px.mistakes || []).filter(function (m) { return !(m.x && m.taskId === task.id); });
+    Game.save(px);
     lessonReward = Game.taskReward(task.id, { first: !wrongAny, assist: !!opts.assist, repeat: repeatFlag });
     Game.addGems(lessonReward.gems);
     syncHud();
@@ -791,6 +798,27 @@
            "3. Тоді x = " + expr + ". Порахуй і перевір підстановкою.";
   }
 
+  /* Розминка для дитини: перекладаємо рівняння словами, без правила й без відповіді */
+  function xWarmup(q) {
+    var m = String(q).replace(/\s+/g, " ").match(/^(\d+|x)\s*([+\-·:])\s*(\d+|x)\s*=\s*(\d+)$/);
+    if (!m) { return null; }
+    var L = m[1], op = m[2], R = m[3], res = m[4];
+    if (op === "+") {
+      return "Тут до невідомого числа x додали " + (L === "x" ? R : L) + " і вийшло " + res + ". Знайди x.";
+    }
+    if (op === "-") {
+      return L === "x"
+        ? "Від невідомого числа x відняли " + R + " і вийшло " + res + ". Яке було x?"
+        : "Від числа " + L + " відняли невідоме x і вийшло " + res + ". Скільки відняли?";
+    }
+    if (op === "·") {
+      return "Невідоме число x помножили на " + (L === "x" ? R : L) + " і вийшло " + res + ". Яке було x?";
+    }
+    return L === "x"
+      ? "Невідоме число x розділили на " + R + " і вийшло " + res + ". Яке було x?"
+      : "Число " + L + " розділили на невідоме x і вийшло " + res + ". На скільки розділили?";
+  }
+
   function renderNum(st) {
     var typed = "";
     var stage = document.getElementById("stage");
@@ -811,6 +839,26 @@
             : '');
     var box = document.getElementById("kanswer");
     if (st.x) {
+      /* x-рівняння: безкоштовна підказка-розминка в уроці — правило, не відповідь */
+      var warmBtn = document.createElement("button");
+      warmBtn.type = "button";
+      warmBtn.className = "btn ghost";
+      warmBtn.style.cssText = "border-color:#ffd166;color:#ffd166;background:rgba(255,209,102,.14);font-weight:900;font-size:13px;margin-top:10px";
+      warmBtn.textContent = "💡 Розминка · що шукаємо?";
+      var warmBox = document.createElement("div");
+      warmBox.style.cssText = "display:none;white-space:pre-line;text-align:left;line-height:1.6;font-size:14px;" +
+        "font-weight:700;max-width:430px;margin:8px auto 0;padding:12px 14px;border:2px solid #ffd166;" +
+        "border-radius:14px;background:rgba(255,209,102,.12);color:#fff2e0";
+      warmBox.textContent = xWarmup(st.q) || "";
+      warmBtn.addEventListener("click", function () {
+        var show = warmBox.style.display === "none";
+        warmBox.style.display = show ? "block" : "none";
+        warmBtn.textContent = show ? "🙈 Сховати розминку" : "💡 Розминка · що шукаємо?";
+      });
+      var stageEl = document.getElementById("stage");
+      stageEl.appendChild(warmBtn);
+      stageEl.appendChild(warmBox);
+
       var ruleText = xRule(st.q) || "";
       var ruleBtn = document.getElementById("xRuleBtn"), ruleBox = document.getElementById("xRuleBox");
       ruleBox.textContent = ruleText;
@@ -837,6 +885,7 @@
         submitCurrent = null;
         disableStage();
         box.className = "kanswer ok";
+        if (st.again && !trial) { Game.markXDone(task.id, st.q); }
         playDing();
         if (st.again) { Game.clearMistake(st.q); }
         var gemGain = st.x ? 12 : 3;
@@ -848,7 +897,11 @@
       } else {
         if (!trial) { wrongAny = true; }
         box.className = "kanswer bad";
-        Game.markMistake(mode, st);
+        if (st.x && !trial) {
+          /* помилка x-рівняння: зберігаємо для повторення в уроці;
+             якщо крок і так повторний — не перезаписуємо (інакше вічний цикл) */
+          if (!st.again) { Game.markX(task.id, st.q, st.a); }
+        } else { Game.markMistake(mode, st); }
         msg("Правильна відповідь: " + Game.esc(st.a), true);
         submitCurrent = null;
         disableStage();
