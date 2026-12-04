@@ -67,6 +67,13 @@
   .xp-cell:focus, .xp-op:focus { border-style:solid; border-color:#1cb0f6; background:#ddf4ff; }
   .xp-cell.ok, .xp-op.ok { border-style:solid; border-color:#58cc02; color:#3f8000; background:#f0fff4; }
   .xp-cell.bad, .xp-op.bad { border-style:solid; border-color:#ff4b4b; color:#ea2b2b; background:#fff5f5; }
+  .xp-sign { min-width:64px; cursor:text; outline:none; }
+  .xpay { display:flex; justify-content:center; margin-top:2px; }
+  .xpay button { font-family:inherit; font-size:13px; font-weight:900; padding:6px 12px; border-radius:12px;
+                 border:2px solid #ffd166; color:#8a6100; background:#fff8e1; cursor:pointer; }
+  .xpay button:disabled { opacity:.55; cursor:default; }
+  .key.ksign, .kpad button.ksign { background:#1cb0f6 !important; color:#fff !important; border-color:#1899d6 !important; }
+  .key.ksign, .kpad button.ksign { background:#1cb0f6 !important; color:#fff !important; border-color:#1899d6 !important; }
 </style>
 </head>
 <body>
@@ -331,7 +338,17 @@
   }
 
 
-  /* Поле розв’язку x: «x <знак> □ = □» і «x = □» — дитина вписує шлях крок за кроком */
+  /* Поле розв’язку x: рядок «x = [відповідь]», нижче шаблон розв’язку «[знак][□] = [□]» */
+  /* знак оберненої дії: дитина пише його сама (+ − · :); кнопка-шпаринка коштує 2 💎 */
+  function xsignNorm(v) {
+    v = String(v || "").trim();
+    if (v === "+") { return "+"; }
+    if (v === "-" || v === "\u2212" || v === "\u2013" || v === "\u2014") { return "-"; }
+    if (v === "\u00b7" || v === "*" || v === "\u00d7" || v === "\u2022") { return "\u00b7"; }
+    if (v === ":" || v === "\u00f7" || v === "/") { return ":"; }
+    return "";
+  }
+
   function xpathParse(q) {
     var m = String(q).replace(/\s+/g, " ").match(/^(\d+|x)\s*([+\-·:])\s*(\d+|x)\s*=\s*(\d+)$/);
     if (!m) { return null; }
@@ -350,51 +367,80 @@
 
   function xpathHTML() {
     return '<div class="xpath">' +
-      '<div class="xp-row"><b class="xp-x">x</b>' +
-      '<select class="xp-op" aria-label="знак дії">' +
-      '<option value="">?</option><option>+</option><option>\u2212</option><option>\u00b7</option><option>:</option></select>' +
+      '<div class="xp-row"><b class="xp-x">x</b><span class="xp-eq">=</span>' +
+      '<input class="xp-cell xp-ans" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="відповідь x"></div>' +
+      '<div class="xp-row"><input class="xp-op xp-sign" inputmode="text" maxlength="1" autocomplete="off" spellcheck="false" placeholder="?" aria-label="знак оберненої дії">' +
       '<input class="xp-cell" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="число">' +
       '<span class="xp-eq">=</span>' +
       '<input class="xp-cell" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="результат"></div>' +
-      '<div class="xp-row"><b class="xp-x">x</b><span class="xp-eq">=</span>' +
-      '<input class="xp-cell xp-ans" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="відповідь x"></div>' +
+      '<div class="xpay"><button type="button" class="xp-sign-buy">🔓 Показати знак · 2 💎</button></div>' +
       '</div>';
   }
 
-  /* root — контейнер, де вже є поле; getQ() повертає текст рівняння; getA() — відповідь */
+  /* root — контейнер з полем; getQ() — текст рiвняння; getA() — вiдповiдь.
+     Повертає null, якщо парсер не впізнав рiвняння (тодi звичайна клавіатура). */
   function xpathWire(root, getQ, getA) {
     var wrap = root.querySelector(".xpath");
-    if (!wrap) { return null; }
-    var opSel = wrap.querySelector(".xp-op");
-    var cells = Array.prototype.slice.call(wrap.querySelectorAll(".xp-cell"));
-    var numIn = cells[0], resIn = cells[1], ansIn = cells[2];
-    function mark(el, cls) { el.classList.remove("ok", "bad"); if (cls) { el.classList.add(cls); } }
+    if (!wrap || !xpathParse(getQ())) { return null; }
+    var signIn = wrap.querySelector(".xp-sign");
+    var buyB = wrap.querySelector(".xp-sign-buy");
+    var ansIn = wrap.querySelector(".xp-ans");
+    var cells = Array.prototype.slice.call(wrap.querySelectorAll(".xp-cell:not(.xp-ans)"));
+    var numIn = cells[0], resIn = cells[1];
+    var bought = false;
+    function mark(el, cls) { if (!el) { return; } el.classList.remove("ok", "bad"); if (cls) { el.classList.add(cls); } }
+    function show(s) { signIn.value = s === "-" ? "\u2212" : s; }
+    signIn.addEventListener("input", function () {
+      var n = xsignNorm(signIn.value);
+      if (n) { show(n); } else if (signIn.value) { signIn.value = ""; }
+      mark(signIn, "");
+    });
     Array.prototype.forEach.call([numIn, resIn, ansIn], function (inp) {
       inp.addEventListener("input", function () {
         inp.value = inp.value.replace(/[^\d]/g, "").slice(0, 4);
         mark(inp, "");
       });
     });
-    opSel.addEventListener("change", function () { mark(opSel, ""); });
+    if (buyB) {
+      buyB.addEventListener("click", function () {
+        if (bought) { return; }
+        var info = xpathParse(getQ());
+        if (!info) { return; }
+        var p = Game.load();
+        if ((p.gems || 0) < 2) { Game.toast("Треба 2 💎 — знак можна написати самому"); return; }
+        Game.addGems(-2);
+        Game.syncHud();
+        show(info.inv);
+        bought = true;
+        buyB.textContent = "🔓 Знак відкрито";
+        buyB.disabled = true;
+        Game.toast("Знак показано · −2 💎");
+        numIn.focus();
+      });
+    }
+    ansIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); window.__xpSubmit && window.__xpSubmit(); } });
     return {
+      setSign: function (v) { var n = xsignNorm(v); if (!n) { return; } show(n); mark(signIn, ""); },
       validate: function () {
         var info = xpathParse(getQ());
         if (!info) { return null; }
-        var opOk = opSel.value === info.inv;
+        var typed = xsignNorm(signIn.value);
+        var opOk = typed !== "" && typed === info.inv;
         var numOk = numIn.value === info.known;
         var resOk = resIn.value === info.res;
         var ansOk = String(ansIn.value) === String(getA());
-        mark(opSel, opOk ? "ok" : (opSel.value ? "bad" : ""));
+        mark(signIn, opOk ? "ok" : (typed ? "bad" : ""));
         mark(numIn, numOk ? "ok" : (numIn.value ? "bad" : ""));
         mark(resIn, resOk ? "ok" : (resIn.value ? "bad" : ""));
         mark(ansIn, ansOk ? "ok" : (ansIn.value ? "bad" : ""));
-        return { ok: opOk && numOk && resOk && ansOk, empty: !opSel.value || !numIn.value || !resIn.value || !String(ansIn.value) };
+        return { ok: opOk && numOk && resOk && ansOk,
+                 empty: !typed || !numIn.value || !resIn.value || !String(ansIn.value) };
       },
       focusFirstEmpty: function () {
-        if (!opSel.value) { opSel.focus(); return; }
+        if (!String(ansIn.value)) { ansIn.focus(); return; }
+        if (!xsignNorm(signIn.value)) { signIn.focus(); return; }
         if (!numIn.value) { numIn.focus(); return; }
-        if (!resIn.value) { resIn.focus(); return; }
-        ansIn.focus();
+        resIn.focus();
       },
     };
   }
@@ -648,14 +694,17 @@
         '<div id="answerZone">' +
         '<div class="answer" id="answer">' + (typed || "&nbsp;") + '</div>' +
         '<div class="keypad" id="keypad">' +
-        [1,2,3,4,5,6,7,8,9].map(function (n) { return '<button class="key" data-k="' + n + '">' + n + '</button>'; }).join("") +
+        (mode === "x" ? '<button class="key ksign" data-k="sign" data-sign="+">+</button>' +
+          '<button class="key ksign" data-k="sign" data-sign="\u2212">\u2212</button>' +
+          '<button class="key ksign" data-k="sign" data-sign="\u00b7">\u00b7</button>' +
+          '<button class="key ksign" data-k="sign" data-sign=":">:</button>' : '') + [1,2,3,4,5,6,7,8,9].map(function (n) { return '<button class="key" data-k="' + n + '">' + n + '</button>'; }).join("") +
         '<button class="key" data-k="back">⌫</button><button class="key" data-k="0">0</button>' +
         '<button class="key" data-k="ok" style="background:#58cc02;color:#fff;border-color:#46a302">✓</button>' +
         '</div>' +
         '</div>' +
         '<div class="assist" id="assist"></div>' +
         '<div class="feedback" id="fb"></div>' +
-        '<div class="hint">' +        (mode === "x" ? "Впиши шлях: знак оберненої дії, числа — клітинки стануть зеленими. Потім x = відповідь і ✓"
+        '<div class="hint">' +        (mode === "x" ? "\u0412\u043f\u0438\u0448\u0438 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u044c \u0443 \u043a\u043b\u0456\u0442\u0438\u043d\u043a\u0443 x = , \u043f\u043e\u0442\u0456\u043c \u043e\u0431\u0435\u0440\u043d\u0435\u043d\u0443 \u0434\u0456\u044e \u0456 \u0447\u0438\u0441\u043b\u0430 \u043d\u0438\u0436\u0447\u0435 \u2014 \u043a\u043b\u0456\u0442\u0438\u043d\u043a\u0438 \u0441\u0442\u0430\u043d\u0443\u0442\u044c \u0437\u0435\u043b\u0435\u043d\u0438\u043c\u0438. \u041f\u043e\u0442\u0456\u043c \u2713"
                       : (stepHTML ? "Клікни клітинку проміжної дії, впиши результат — він стане зелений. Потім введи відповідь і ✓"
                                   : "Введи відповідь і натисни ✓ (або Enter)")) + '</div>' +
         '</div>';
@@ -673,6 +722,7 @@
         k.addEventListener("click", function () {
           var v = k.getAttribute("data-k");
           if (v === "ok") { submit(); return; }
+          if (v === "sign") { if (mode === "x" && xpathCtl) { xpathCtl.setSign(k.getAttribute("data-sign")); } return; }
           if (stepTarget >= 0) { stepInput(v); return; }
           if (mode === "x" && xpathCtl) { xpathCtl.focusFirstEmpty(); return; }
           if (v === "back") { typed = typed.slice(0, -1); }
