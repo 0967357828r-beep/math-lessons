@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Навчання — Тімолінго</title>
-<link rel="stylesheet" href="game.css?v=20261203c">
+<link rel="stylesheet" href="game.css?v=20261204b">
 <style>
 /* брама розділу — чому розділ закритий */
 /* згортання розділів */
@@ -424,7 +424,7 @@ button.sec-toggle { font:inherit; color:inherit; text-align:left; cursor:pointer
       head.style.setProperty("--sec", sec.color);
       head.style.setProperty("--sec-shade", Game.SECTION_SHADE[sec.id] || "#46a302");
       head.innerHTML = '<div class="sh-emoji">' + sec.emoji + '</div>' +
-        '<div><div class="sh-kicker">Частина 1 · Розділ ' + (si + 1) + '</div>' +
+        '<div class="sh-titlewrap"><div class="sh-kicker">Частина 1 · Розділ ' + (si + 1) + '</div>' +
         '<h2>' + sec.title + '</h2>' +
         ((p.powers.adv && p.powers.adv[si]) ? '<div class="sh-debt">🔑 відкрито авансом — борг на карті</div>' : '') +
         ((Game.bridgeLeftMs() > 0 && p.powers.bridgeSi === si) ? '<div class="sh-debt">🌉 проба розділу · ' +

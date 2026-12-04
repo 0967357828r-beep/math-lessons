@@ -61,7 +61,8 @@ b { font-weight: 800; }
           filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
 .sec-head .sh-kicker { font-size: 11px; font-weight: 900; letter-spacing: 1.4px; opacity: .9;
                        text-transform: uppercase; }
-.sec-head h2 { margin: 2px 0 0; font-size: 21px; font-weight: 900; }
+.sec-head h2 { margin: 2px 0 0; font-size: 24px; font-weight: 900; line-height: 1.25; }
+.sec-head .sh-titlewrap { min-width: 0; flex: 1 1 auto; }
 .sec-head .sh-bar { margin-left: auto; min-width: 86px; text-align: right; font-size: 12px; font-weight: 800; }
 .sec-head .sh-bar .bar { background: rgba(255,255,255,.35); margin-top: 6px; }
 .sec-head .sh-bar .bar > i { background: #fff; }
@@ -253,6 +254,8 @@ b { font-weight: 800; }
   .qopts { grid-template-columns: 1fr; }
   .hud { justify-content: center; }
   .sec-head .sh-bar { display: none; }
+  .sec-head h2 { font-size: 19px !important; }
+
   .month-card { padding: 16px; }
 }
 
