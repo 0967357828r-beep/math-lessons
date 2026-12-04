@@ -7,6 +7,7 @@
   var HEAL_COST = 67;         // повне відновлення сердець на карті
   var LIFE_REGEN_MS = 30 * 60 * 1000;   /* +1 серце за 30 хв пасивно */
   var LIFE_DAY_MIN = 5;                 /* новий день піднімає щонайменше до 5 ❤️ (не до 10) */
+  var MIN_STREAK = 17;                  /* підлога серії: ніколи не менше 17 днів (Пан Роман, 04.12.2026) */
   var PRACTICE_PAID_ROUNDS = 3;         /* лише перші 3 раунди тренування на добу платять 💎 */
   /* складність розділу: 1 — проста, 2 — кілька дій, 3 — складена / дужки */
   var DIFF = { review: 1, add: 1, mul: 1, share: 1, money: 1, units: 1,
@@ -204,6 +205,8 @@
     p.xp = p.xp || 0;
     p.streak = p.streak || 0;
     p.last = p.last || null;
+    /* підлога серії 17: ніколи не знімається, тільки росте */
+    if (p.streak < MIN_STREAK) { p.streak = MIN_STREAK; p.last = p.last || todayStr(); }
     p.gems = p.gems || 0;
     p.lives = typeof p.lives === "number" ? p.lives : MAX_LIVES;
     p.livesDate = p.livesDate || todayStr();
@@ -786,7 +789,7 @@
     });
     out.xp = Math.round(num(raw.xp, 0, 0, 100000));
     out.weekXp = Math.round(num(raw.weekXp, 0, 0, 100000));
-    out.streak = Math.round(num(raw.streak, 0, 0, 3650));
+    out.streak = Math.max(MIN_STREAK, Math.round(num(raw.streak, 0, 0, 3650)));
     out.last = date(raw.last, null);
     out.gems = Math.round(num(raw.gems, 0, 0, 100000));
     out.lives = Math.round(num(raw.lives, MAX_LIVES, 0, MAX_LIVES));

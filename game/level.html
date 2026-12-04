@@ -29,6 +29,18 @@
              color:#1cb0f6; margin:10px 0; background:#fafafa; }
   .kanswer.ok { border-color:#58cc02; color:#3f8000; background:#f0fff4; }
   .kanswer.bad { border-color:#ff4b4b; color:#ea2b2b; background:#fff5f5; }
+  .xpath { display:flex; flex-direction:column; align-items:center; gap:8px; margin:10px 0 4px; }
+  .xp-row { display:flex; align-items:center; justify-content:center; gap:8px; font-family:inherit; font-size:22px; font-weight:900; color:#3c3c3c; }
+  .xp-x { color:#ff6b57; font-size:24px; }
+  .xp-eq { color:#afafaf; }
+  .xp-op { font-family:inherit; font-size:20px; font-weight:900; color:#1cb0f6; background:#fafafa;
+           border:3px dashed #cfcfcf; border-radius:12px; padding:8px 2px; min-width:54px; text-align:center;
+           cursor:pointer; -webkit-appearance:none; appearance:none; }
+  .xp-cell { width:76px; height:46px; text-align:center; font-family:inherit; font-size:22px; font-weight:900;
+             color:#1cb0f6; background:#fafafa; border:3px dashed #cfcfcf; border-radius:12px; outline:none; }
+  .xp-cell:focus, .xp-op:focus { border-style:solid; border-color:#1cb0f6; background:#ddf4ff; }
+  .xp-cell.ok, .xp-op.ok { border-style:solid; border-color:#58cc02; color:#3f8000; background:#f0fff4; }
+  .xp-cell.bad, .xp-op.bad { border-style:solid; border-color:#ff4b4b; color:#ea2b2b; background:#fff5f5; }
   .kpad { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:330px; margin:0 auto; }
   .kpad button { border:2px solid #e5e5e5; border-bottom-width:4px; background:#fff;
                  border-radius:12px; font:900 21px inherit; padding:11px 0; cursor:pointer; color:#3c3c3c; }
@@ -95,7 +107,7 @@
 <div class="toast" id="toast"></div>
 <script src="train_bank.js?v=20261203c"></script>
 <script src="tasks.js?v=20261204a"></script>
-<script src="game.js?v=20261204e"></script>
+<script src="game.js?v=20261204f"></script>
 <script>
 (function () {
   Game.renderSidebar("learn");
@@ -758,6 +770,76 @@
     drawAssist();
   }
 
+
+  /* Поле розв’язку x: «x <знак> □ = □» і «x = □» — дитина вписує шлях крок за кроком */
+  function xpathParse(q) {
+    var m = String(q).replace(/\s+/g, " ").match(/^(\d+|x)\s*([+\-·:])\s*(\d+|x)\s*=\s*(\d+)$/);
+    if (!m) { return null; }
+    var L = m[1], op = m[2], R = m[3], res = m[4], known, inv;
+    if (op === "+") { known = (L === "x" ? R : L); inv = "-"; }
+    else if (op === "-") {
+      if (L === "x") { known = R; inv = "+"; }
+      else { known = L; inv = "-"; }
+    } else if (op === "\u00b7") { known = (L === "x" ? R : L); inv = ":"; }
+    else {
+      if (L === "x") { known = R; inv = "\u00b7"; }
+      else { known = L; inv = ":"; }
+    }
+    return { known: String(known), res: String(res), inv: inv };
+  }
+
+  function xpathHTML() {
+    return '<div class="xpath">' +
+      '<div class="xp-row"><b class="xp-x">x</b>' +
+      '<select class="xp-op" aria-label="знак дії">' +
+      '<option value="">?</option><option>+</option><option>\u2212</option><option>\u00b7</option><option>:</option></select>' +
+      '<input class="xp-cell" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="число">' +
+      '<span class="xp-eq">=</span>' +
+      '<input class="xp-cell" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="результат"></div>' +
+      '<div class="xp-row"><b class="xp-x">x</b><span class="xp-eq">=</span>' +
+      '<input class="xp-cell xp-ans" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="відповідь x"></div>' +
+      '</div>';
+  }
+
+  /* root — контейнер з полем; getQ() — текст рівняння; getA() — відповідь.
+     Повертає null, якщо парсер не впізнав рівняння (тоді звичайна клавіатура). */
+  function xpathWire(root, getQ, getA) {
+    var wrap = root.querySelector(".xpath");
+    if (!wrap || !xpathParse(getQ())) { return null; }
+    var opSel = wrap.querySelector(".xp-op");
+    var cells = Array.prototype.slice.call(wrap.querySelectorAll(".xp-cell"));
+    var numIn = cells[0], resIn = cells[1], ansIn = cells[2];
+    function mark(el, cls) { el.classList.remove("ok", "bad"); if (cls) { el.classList.add(cls); } }
+    Array.prototype.forEach.call([numIn, resIn, ansIn], function (inp) {
+      inp.addEventListener("input", function () {
+        inp.value = inp.value.replace(/[^\d]/g, "").slice(0, 4);
+        mark(inp, "");
+      });
+    });
+    opSel.addEventListener("change", function () { mark(opSel, ""); });
+    ansIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); window.__xpSubmit && window.__xpSubmit(); } });
+    return {
+      validate: function () {
+        var info = xpathParse(getQ());
+        var opOk = opSel.value === info.inv;
+        var numOk = numIn.value === info.known;
+        var resOk = resIn.value === info.res;
+        var ansOk = String(ansIn.value) === String(getA());
+        mark(opSel, opOk ? "ok" : (opSel.value ? "bad" : ""));
+        mark(numIn, numOk ? "ok" : (numIn.value ? "bad" : ""));
+        mark(resIn, resOk ? "ok" : (resIn.value ? "bad" : ""));
+        mark(ansIn, ansOk ? "ok" : (ansIn.value ? "bad" : ""));
+        return { ok: opOk && numOk && resOk && ansOk, empty: !opSel.value || !numIn.value || !resIn.value || !String(ansIn.value) };
+      },
+      focusFirstEmpty: function () {
+        if (!opSel.value) { opSel.focus(); return; }
+        if (!numIn.value) { numIn.focus(); return; }
+        if (!resIn.value) { resIn.focus(); return; }
+        ansIn.focus();
+      },
+    };
+  }
+
   /* Правило для 3 класу: як розв’язати рівняння з невідомим (без готової відповіді) */
   function xRule(q) {
     var m = String(q).replace(/\s+/g, " ").match(/^(\d+|x)\s*([+\-·:])\s*(\d+|x)\s*=\s*(\d+)$/);
@@ -836,7 +918,8 @@
     stage.innerHTML = '<div class="step-label">Крок ' + (si + 1) + ' з ' + totalQuestions +
       (st.x ? ' · x-рівняння · +12 💎' : (st.again ? ' · повторення помилки' : ' · приклад')) + '</div>' +
       '<div class="kbig">' + Game.esc(st.q) + (st.q.indexOf("=") > -1 ? "" : ' <span style="color:#afafaf">=</span>') + '</div>' +
-      '<div class="kanswer" id="kanswer">&nbsp;</div>' +
+      '<div class="kanswer" id="kanswer"' + (st.x ? ' style="display:none"' : '') + '>&nbsp;</div>' +
+      (st.x ? xpathHTML() : '') +
       '<div class="kpad">' +
         [1,2,3,4,5,6,7,8,9].map(function (n) { return '<button type="button" data-k="' + n + '">' + n + '</button>'; }).join("") +
         '<button type="button" data-k="back">⌫</button><button type="button" data-k="0">0</button>' +
@@ -910,23 +993,36 @@
         ruleBtn.textContent = show ? "🙈 Сховати правило" : "💡 Правило · як розв’язати";
       });
     }
-    function upd() { box.textContent = typed || " "; box.className = "kanswer"; }
+    window.__xpSubmit = null;
+    var xpathCtl = st.x ? xpathWire(stage, function () { return st.q; }, function () { return st.a; }) : null;
+    if (xpathCtl) { window.__xpSubmit = function () { submitCurrent(); }; }
+    function upd() { if (xpathCtl) { return; } box.textContent = typed || " "; box.className = "kanswer"; }
     Array.prototype.forEach.call(stage.querySelectorAll("[data-k]"), function (k) {
       k.addEventListener("click", function () {
         if (outOfLives || k.disabled) { return; }
         var v = k.getAttribute("data-k");
+        if (v === "ok") { submitCurrent(); return; }
+        if (xpathCtl) { xpathCtl.focusFirstEmpty(); return; }
         if (v === "back") { typed = typed.slice(0, -1); }
-        else if (v === "ok") { submitCurrent(); return; }
         else if (typed.length < 4) { typed += v; }
         upd();
       });
     });
     submitCurrent = function () {
-      if (outOfLives || !typed) { return; }
-      if (String(typed) === String(st.a)) {
+      if (outOfLives) { return; }
+      var isRight;
+      if (xpathCtl) {
+        var vchk = xpathCtl.validate();
+        if (vchk.empty) { xpathCtl.focusFirstEmpty(); Game.toast("Заповни всі клітинки розв’язку"); return; }
+        isRight = vchk.ok;
+      } else {
+        if (!typed) { return; }
+        isRight = String(typed) === String(st.a);
+      }
+      if (isRight) {
         submitCurrent = null;
         disableStage();
-        box.className = "kanswer ok";
+        if (!xpathCtl) { box.className = "kanswer ok"; }
         if (st.again && !trial) { Game.markXDone(task.id, st.q); }
         playDing();
         if (st.again) { Game.clearMistake(st.q); }
@@ -938,7 +1034,7 @@
         advance();
       } else {
         if (!trial) { wrongAny = true; }
-        box.className = "kanswer bad";
+        if (!xpathCtl) { box.className = "kanswer bad"; }
         if (st.x && !trial) {
           /* помилка x-рівняння: зберігаємо для повторення в уроці;
              якщо крок і так повторний — не перезаписуємо (інакше вічний цикл) */
