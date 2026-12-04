@@ -44,6 +44,14 @@
   .xp-cell:focus, .xp-op:focus { border-style:solid; border-color:#1cb0f6; background:#ddf4ff; }
   .xp-cell.ok, .xp-op.ok { border-style:solid; border-color:#58cc02; color:#3f8000; background:#f0fff4; }
   .xp-cell.bad, .xp-op.bad { border-style:solid; border-color:#ff4b4b; color:#ea2b2b; background:#fff5f5; }
+  /* вузький екран: рядок розв'язку має вміщатися в один рядок, інакше «x = 28 − 20 = 48» читається хибно */
+  @media (max-width: 430px) {
+    .xp-row { gap:4px; font-size:19px; }
+    .xp-opwrap { gap:3px; padding:3px; }
+    .xp-op-btn { min-width:30px; height:34px; font-size:17px; }
+    .xp-cell { width:56px; height:44px; font-size:20px; }
+    .xp-x { font-size:21px; }
+  }
   .key.ksign, .kpad button.ksign { background:#1cb0f6 !important; color:#fff !important; border-color:#1899d6 !important; }
   .kpad { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:330px; margin:0 auto; }
   .kpad button { border:2px solid #e5e5e5; border-bottom-width:4px; background:#fff;
@@ -805,8 +813,8 @@
   function xpathHTML() {
     return '<div class="xpath">' +
       '<div class="xp-row"><b class="xp-x">x</b><span class="xp-eq">=</span>' +
-      '<input class="xp-cell xp-ans" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="відповідь x">' +
-      '<span class="xp-opwrap" role="radiogroup" aria-label="знак дії">' +
+      '<input class="xp-cell xp-ans" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="відповідь x"></div>' +
+      '<div class="xp-row"><span class="xp-opwrap" role="radiogroup" aria-label="знак дії">' +
       '<button type="button" class="xp-op-btn" data-sym="+">+</button>' +
       '<button type="button" class="xp-op-btn" data-sym="−">−</button>' +
       '<button type="button" class="xp-op-btn" data-sym="·">·</button>' +
