@@ -13,7 +13,7 @@
                time: 2, logic: 2, multi: 2, mul2: 2, add2: 2, brk1: 2, brk2: 2,
                compound: 3, big3: 3, big4: 3, swamp: 3, brk3: 3, brk4: 3, brk5: 3 };
   var GEM_TIER = [0, 6, 9, 12];         /* 💎 за першу спробу без купівлі підказки — легасі, ставку задає LESSON_GEMS */
-  var LESSON_GEMS = 3;                  /* 💎 за кожну правильну відповідь у задачі (30.11.2026) */
+  var LESSON_GEMS = 15;                 /* 💎 за кожну правильну відповідь у задачі (4.12.2026 — Пан Роман: 15) */
   var SHOP = [
     { id: "leaf", icon: "art/icon_leaf.webp?v=20261120b", avatar: "art/avatar_leaf.webp?v=20261120b", name: "Листок", cost: 10 },
     { id: "mushroom", icon: "art/shop_mushroom.webp?v=20261120b", avatar: "art/avatar_mushroom.webp?v=20261120b", name: "Мухомор", cost: 15 },
