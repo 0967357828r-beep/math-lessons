@@ -853,8 +853,15 @@
     });
     Array.prototype.forEach.call([numIn, resIn, ansIn], function (inp) {
       inp.addEventListener("input", function () {
-        inp.value = inp.value.replace(/[^\d]/g, "").slice(0, 4);
+        /* те саме правило для системної клавіатури телефона: рівно стільки цифр, скільки треба */
+        inp.value = inp.value.replace(/[^\d]/g, "").slice(0, expectOf(inp));
         mark(inp, "");
+        if (inp.value.length >= expectOf(inp)) {
+          var order = [ansIn, numIn, resIn], i = order.indexOf(inp);
+          for (var k = i + 1; k < order.length; k++) {
+            if (!order[k].value) { order[k].focus(); break; }
+          }
+        }
       });
     });
     /* набір з екранної клавіатури: цифра йде в активну клітинку, інакше — у першу порожню */
