@@ -7,6 +7,14 @@
 <link rel="stylesheet" href="game.css?v=20261203c">
 <style>
 /* брама розділу — чому розділ закритий */
+/* згортання розділів */
+.sec-wrap.closed .sec-sub, .sec-wrap.closed .sec-path { display:none; }
+button.sec-toggle { font:inherit; color:inherit; text-align:left; cursor:pointer; border:0; }
+.sec-arrow { margin-left:12px; font-size:18px; font-weight:900; opacity:.85; flex:0 0 auto; }
+.sec-check { font-size:16px; opacity:.9; }
+.sec-fold { margin-left:auto; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.35);
+            color:#fff; font-weight:800; font-size:11px; padding:6px 10px; border-radius:9px; cursor:pointer; }
+.sec-head.done-sec { filter:saturate(.85); }
 .sec-gate { margin: -12px 0 14px; padding: 8px 12px; border-radius: 10px;
             background: rgba(255,107,87,.12); border: 1px solid rgba(255,107,87,.35);
             color: #ffb3a6; font-weight: 800; font-size: 12px; }
@@ -125,7 +133,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261203c"></script>
 <script src="avatars.js?v=20261203c"></script>
-<script src="game.js?v=20261203c"></script>
+<script src="game.js?v=20261204b"></script>
 <script>
 (function () {
   var p = Game.load();
@@ -406,8 +414,13 @@
 
     Game.SECTIONS.forEach(function (sec, si) {
       var prog = Game.sectionProgress(p, sec);
-      var head = document.createElement("div");
-      head.className = "sec-head" + (sec.color === "#ffc800" ? " gold" : "");
+      var allDone = prog.done === prog.total;
+      var collapsed = allDone ? !(p.expandedSec && p.expandedSec[si]) : !!(p.collapsedSec && p.collapsedSec[si]);
+      var wrap = document.createElement("div");
+      wrap.className = "sec-wrap" + (collapsed ? " closed" : "");
+
+      var head = document.createElement(allDone ? "button" : "div");
+      head.className = "sec-head sec-toggle" + (sec.color === "#ffc800" ? " gold" : "") + (allDone ? " done-sec" : "");
       head.style.setProperty("--sec", sec.color);
       head.style.setProperty("--sec-shade", Game.SECTION_SHADE[sec.id] || "#46a302");
       head.innerHTML = '<div class="sh-emoji">' + sec.emoji + '</div>' +
@@ -419,7 +432,32 @@
         '</div>' +
         '<div class="sh-bar"><div>' + prog.done + ' / ' + prog.total + '</div>' +
         '<div class="bar"><i style="width:' + Math.round(prog.pct * 100) + '%"></i></div></div>';
-      path.appendChild(head);
+      if (allDone) {
+        var arrow = document.createElement("div");
+        arrow.className = "sec-arrow";
+        arrow.textContent = collapsed ? "▸" : "▾";
+        head.appendChild(arrow);
+        head.addEventListener("click", function () {
+          var pp = Game.load();
+          pp.expandedSec = Object.assign({}, pp.expandedSec || {});
+          pp.expandedSec[si] = !pp.expandedSec[si];
+          Game.save(pp);
+          render();
+        });
+      } else {
+        var foldBtn = document.createElement("button");
+        foldBtn.className = "sec-fold";
+        foldBtn.textContent = collapsed ? "▸ Розгорнути" : "Згорнути ▾";
+        foldBtn.addEventListener("click", function () {
+          var pp = Game.load();
+          pp.collapsedSec = Object.assign({}, pp.collapsedSec || {});
+          pp.collapsedSec[si] = !pp.collapsedSec[si];
+          Game.save(pp);
+          render();
+        });
+        head.appendChild(foldBtn);
+      }
+      wrap.appendChild(head);
 
       /* брама розділу: показуємо, чому розділ закритий і скільки лишилось */
       if (!Game.sectionUnlocked(p, si)) {
@@ -428,17 +466,17 @@
         gate.className = "sec-gate";
         gate.textContent = "🔒 Закритий розділ — спершу «" + (blk ? blk.section.title : "") + "»: " +
                            (blk ? blk.done + " / " + blk.need + " задач (80% попередніх розділів)" : "");
-        path.appendChild(gate);
+        wrap.appendChild(gate);
       }
 
       var sub = document.createElement("div");
       sub.className = "sec-sub";
       sub.textContent = sec.sub;
-      path.appendChild(sub);
+      wrap.appendChild(sub);
 
       var steps = document.createElement("div");
       steps.className = "sec-path";
-      path.appendChild(steps);
+      wrap.appendChild(steps);
 
       sec.ids.forEach(function (id, li) {
         seqIdx++;
@@ -506,6 +544,8 @@
       }
       tstep.appendChild(tnode);
       steps.appendChild(tstep);
+
+      path.appendChild(wrap);
     });
 
     /* фінальна скарбниця — у самому кінці дороги, після всіх розділів */

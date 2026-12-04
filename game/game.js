@@ -972,6 +972,17 @@
         out.mistakes.push(mm);
       }
     }
+    /* згортання розділів на карті */
+    for (var fld in { expandedSec:1, collapsedSec:1 }) {
+      var src = raw[fld];
+      if (src && typeof src === "object") {
+        out[fld] = {};
+        Object.keys(src).forEach(function (k) {
+          var n = parseInt(k, 10);
+          if (!isNaN(n)) { out[fld][n] = !!src[k]; }
+        });
+      } else { out[fld] = {}; }
+    }
     out.trainAt = {};
     var ta = (raw.trainAt && typeof raw.trainAt === "object") ? raw.trainAt : {};
     MODES_OK.forEach(function (k) { if (ta[k]) { out.trainAt[k] = num(ta[k], 0, 0, Date.now()); } });
