@@ -353,8 +353,19 @@
       }
     }
     return "1. Невідоме x — це " + what + ".\n" +
-           "2. " + rule + "\n" +
-           "3. Тоді x = " + expr + ". Порахуй і перевір підстановкою.";
+           "2. " + rule;
+  }
+
+  /* Платна підказка 10 💎: той самий вираз, що був кроком 3 правила — дитина рахує сама */
+  function xStep3(q) {
+    var m = String(q).replace(/\s+/g, " ").match(/^(\d+|x)\s*([+\-·:])\s*(\d+|x)\s*=\s*(\d+)$/);
+    if (!m) { return null; }
+    var L = m[1], op = m[2], R = m[3], res = m[4], expr;
+    if (op === "+") { expr = res + " − " + (L === "x" ? R : L); }
+    else if (op === "-") { expr = L === "x" ? res + " + " + R : L + " − " + res; }
+    else if (op === "·") { expr = res + " : " + (L === "x" ? R : L); }
+    else { expr = L === "x" ? res + " · " + R : L + " : " + res; }
+    return "Тоді x = " + expr + ". Порахуй і перевір підстановкою.";
   }
 
   function buildAssist(cur) {
@@ -383,6 +394,34 @@
       });
       ruleRow.appendChild(ruleBtn);
       ruleRow.appendChild(ruleBox);
+      var s3 = xStep3(cur.q);
+      if (s3) {
+        var s3B = document.createElement("button");
+        s3B.type = "button";
+        s3B.className = "btn ghost";
+        s3B.style.cssText = "border-color:#ffd166;color:#ffd166;background:rgba(255,209,102,.14);font-weight:900;font-size:13px";
+        s3B.textContent = "🔓 Тоді x = … · 10 💎";
+        var s3Box = document.createElement("div");
+        s3Box.style.cssText = "width:100%;display:none;white-space:pre-line;text-align:left;line-height:1.6;" +
+          "font-size:14px;font-weight:700;max-width:430px;margin:4px auto;padding:12px 14px;" +
+          "border:2px solid #ffd166;border-radius:14px;background:rgba(255,209,102,.12);color:#fff2e0";
+        s3Box.textContent = s3;
+        var bought = false;
+        s3B.addEventListener("click", function () {
+          if (!bought) {
+            var pp = Game.load();
+            if (pp.gems < 10) { Game.toast("Треба 10 кристалів — пройди кілька задач"); return; }
+            pp.gems -= 10;
+            Game.save(pp);
+            bought = true;
+            s3B.textContent = "🔓 Крок відкрито";
+          }
+          var show = s3Box.style.display === "none";
+          s3Box.style.display = show ? "block" : "none";
+        });
+        ruleRow.appendChild(s3B);
+        ruleRow.appendChild(s3Box);
+      }
     }
     var optB = document.createElement("button");
     optB.type = "button";

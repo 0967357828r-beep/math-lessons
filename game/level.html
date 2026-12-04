@@ -794,8 +794,19 @@
       }
     }
     return "1. Невідоме x — це " + what + ".\n" +
-           "2. " + rule + "\n" +
-           "3. Тоді x = " + expr + ". Порахуй і перевір підстановкою.";
+           "2. " + rule;
+  }
+
+  /* Платна підказка 10 💎: той самий вираз, що був кроком 3 правила — дитина рахує сама */
+  function xStep3(q) {
+    var m = String(q).replace(/\s+/g, " ").match(/^(\d+|x)\s*([+\-·:])\s*(\d+|x)\s*=\s*(\d+)$/);
+    if (!m) { return null; }
+    var L = m[1], op = m[2], R = m[3], res = m[4], expr;
+    if (op === "+") { expr = res + " − " + (L === "x" ? R : L); }
+    else if (op === "-") { expr = L === "x" ? res + " + " + R : L + " − " + res; }
+    else if (op === "·") { expr = res + " : " + (L === "x" ? R : L); }
+    else { expr = L === "x" ? res + " · " + R : L + " : " + res; }
+    return "Тоді x = " + expr + ". Порахуй і перевір підстановкою.";
   }
 
   /* Розминка для дитини: перекладаємо рівняння словами, без правила й без відповіді */
@@ -861,6 +872,37 @@
 
       var ruleText = xRule(st.q) || "";
       var ruleBtn = document.getElementById("xRuleBtn"), ruleBox = document.getElementById("xRuleBox");
+      /* платна підказка 10 💎 — крок «тоді x = вираз» */
+      var step3 = xStep3(st.q);
+      if (step3) {
+        var s3Btn = document.createElement("button");
+        s3Btn.type = "button";
+        s3Btn.className = "btn ghost";
+        s3Btn.style.cssText = "border-color:#ffd166;color:#ffd166;background:rgba(255,209,102,.14);font-weight:900;font-size:13px;margin-top:10px";
+        s3Btn.textContent = "🔓 Тоді x = … · 10 💎";
+        var s3Box = document.createElement("div");
+        s3Box.style.cssText = "display:none;white-space:pre-line;text-align:left;line-height:1.6;font-size:14px;" +
+          "font-weight:700;max-width:430px;margin:8px auto 0;padding:12px 14px;border:2px solid #ffd166;" +
+          "border-radius:14px;background:rgba(255,209,102,.12);color:#fff2e0";
+        s3Box.textContent = step3;
+        var s3Bought = false;
+        s3Btn.addEventListener("click", function () {
+          if (!s3Bought) {
+            var pp = Game.load();
+            if (pp.gems < 10) { Game.toast("Треба 10 кристалів — пройди кілька задач"); return; }
+            pp.gems -= 10;
+            Game.save(pp);
+            s3Bought = true;
+            syncHud();
+            s3Btn.textContent = "🔓 Крок відкрито";
+          }
+          var show = s3Box.style.display === "none";
+          s3Box.style.display = show ? "block" : "none";
+        });
+        var stageEl2 = document.getElementById("stage");
+        stageEl2.appendChild(s3Btn);
+        stageEl2.appendChild(s3Box);
+      }
       ruleBox.textContent = ruleText;
       ruleBtn.addEventListener("click", function () {
         var show = ruleBox.style.display === "none";
