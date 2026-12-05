@@ -309,21 +309,24 @@
       var f = h.fx.t + (h.fx.on || h.fx.what || "");
       if (fam[f]) { dups.push(Game.HELPER_FAMILY[h.fx.t] || ""); } else { fam[f] = true; }
     });
+    /* сила товарища — у його прямокутнику: назва (зелена) + ефект із квотою */
+    function powOf(c) {
+      if (!c) { return ""; }
+      var left = c.left !== null && c.cap ? " · " + c.left + "/" + c.cap : "";
+      return '<span style="font-size:10px;font-weight:900;color:#9ccc65;line-height:1.15">' + Game.esc(c.s) + "</span>" +
+             '<span style="font-size:9px;font-weight:800;color:var(--ink);opacity:.82;line-height:1.2">' +
+             Game.esc(c.e) + Game.esc(left) + "</span>";
+    }
     var h = '<div class="card" style="margin-bottom:18px" id="squadCard"><h3>Поруч з тобою ' +
       '<span class="more">' + (slots.filter(Boolean).length) + " із 3</span></h3>" +
       '<div class="sq-row">' +
-      '<div class="sq hero' + (hero ? "" : " empty") + '">' +
-      (hero ? '<img src="' + hero.f + '?v=20261125k" alt=""><b>' + hero.n + "</b><span>" + hero.s + "</span>" : "<b>Герой</b><span>обери внизу</span>") +
+      '<div class="sq hero' + (hero ? "" : " empty") + '"' + (hero ? ' title="' + Game.esc(hero.e) + '"' : "") + ">" +
+      (hero ? '<img src="' + hero.f + '?v=20261125k" alt=""><b>' + hero.n + "</b>" + powOf(hero) : "<b>Герой</b><span>обери внизу</span>") +
       "</div>" + slots.map(function (s, i) {
-        return s ? '<div class="sq" data-sq="' + i + '"><img src="' + s.f + '?v=20261125k" alt=""><b>' + s.n +
-                   "</b><span>" + s.s + "</span></div>"
+        return s ? '<div class="sq" data-sq="' + i + '" title="' + Game.esc(s.e) + '"><img src="' + s.f + '?v=20261125k" alt=""><b>' + s.n +
+                   "</b>" + powOf(s) + "</div>"
                  : '<div class="sq empty" data-sq="' + i + '"><b>＋</b><span>друг ' + (i + 1) + "</span></div>";
       }).join("") + "</div>";
-    h += '<div class="pow-stock">' + acts.map(function (a) {
-      var card = Game.helperCard(a.f);
-      var left = card && card.left !== null && card.cap ? " · " + card.left + "/" + card.cap : "";
-      return '<span class="pow-chip" title="' + Game.esc(a.e) + '">' + a.s + " — " + a.e + left + "</span>";
-    }).join("") + "</div>";
     if (dups.length) {
       h += '<div class="muted" style="font-size:11px;font-weight:800;color:#e0a33c">⚠️ Однакова сила: ' +
            dups.join(", ") + " — працює лише одна.</div>";
