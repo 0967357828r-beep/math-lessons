@@ -576,7 +576,8 @@
     var html = '<div class="hero"><div class="avatar">' + avatarHTML(p.profile.avatar, 128) +
       (showHeroAcc ? '<span class="hero-acc">' + Game.shopIconHTML(acc, 52) + '</span>' : '') + '</div>' +
       '<button class="edit" id="editAvatar">✏️ Змінити</button></div>' +
-      '<h1 class="profile-name" id="pname">' + Game.esc(p.profile.name) + '</h1>' +
+      '<h1 class="profile-name" id="pname" style="cursor:pointer" title="Тисни, щоб вписати імʼя">' + Game.esc(p.profile.name) +
+      ' <span style="font-size:15px;opacity:.55">✏️</span></h1>' +
       '<div class="profile-sub">З нами з ' + dateUa(p.profile.joined) + ' · ' + daysJoined(p.profile.joined) +
       ' дн. · пройдено ' + doneLevels + ' із ' + Game.SEQ.length + ' уроків</div>' +
       heroLine(p) +
@@ -662,7 +663,7 @@
       lg.cur.color + '"></i></div></div>' +
 
       '<div class="tools">' +
-        '<button class="btn ghost" id="rename">✏️ Імʼя</button>' +
+        '<button class="btn ghost" id="rename">✏️ Вписати імʼя</button>' +
         '<button class="btn ghost" id="shareCode">🔗 Код прогресу</button>' +
         '<button class="btn ghost" id="useCode">⌨️ Ввести код</button>' +
         '<button class="btn ghost" id="export">⬇️ Зберегти прогрес</button>' +
@@ -725,13 +726,48 @@
       document.body.appendChild(pick);
     });
 
-    document.getElementById("rename").addEventListener("click", function () {
-      var name = prompt("Як тебе звати?", p.profile.name);
-      if (name) {
-        var pp = Game.load(); pp.profile.name = name.slice(0, 20); Game.save(pp);
-        render(); Game.renderSidebar("profile");
+    /* Імʼя вписується одразу на місці: тап по імені або кнопці — поле замість заголовка */
+    function startRename() {
+      var h = document.getElementById("pname");
+      if (!h || h.querySelector("input")) { return; }
+      var cur = Game.load().profile.name || "";
+      var inp = document.createElement("input");
+      inp.id = "pnameInput";
+      inp.type = "text";
+      inp.maxLength = 20;
+      inp.value = cur;
+      inp.placeholder = "Твоє імʼя";
+      inp.setAttribute("enterkeyhint", "done");
+      inp.setAttribute("autocapitalize", "words");
+      inp.style.cssText = "font-family:inherit;font-size:26px;font-weight:900;color:var(--ink,#fff2e0);" +
+        "background:rgba(255,242,224,.08);border:2px solid #9ccc65;border-radius:12px;" +
+        "padding:4px 12px;width:100%;max-width:280px;outline:none;-webkit-appearance:none;box-sizing:border-box;";
+      h.innerHTML = "";
+      h.appendChild(inp);
+      inp.focus();
+      inp.select();
+      var finished = false;
+      function commit() {
+        if (finished) { return; } finished = true;
+        var v = inp.value.trim().slice(0, 20);
+        if (v && v !== cur) {
+          var pp = Game.load(); pp.profile.name = v; Game.save(pp);
+          render(); Game.renderSidebar("profile");
+          Game.toast("Привіт, " + v + "! 🌟");
+        } else {
+          render();
+        }
       }
-    });
+      function cancel() { if (finished) { return; } finished = true; render(); }
+      inp.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); commit(); }
+        else if (e.key === "Escape") { e.preventDefault(); cancel(); }
+      });
+      inp.addEventListener("blur", commit);
+    }
+
+    document.getElementById("rename").addEventListener("click", startRename);
+    document.getElementById("pname").addEventListener("click", startRename);
 
     document.getElementById("shareCode").addEventListener("click", function () {
       try {
