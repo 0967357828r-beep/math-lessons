@@ -853,6 +853,14 @@
     var pr = (raw.practice && typeof raw.practice === "object") ? raw.practice : {};
     out.practice = { rounds: Math.round(num(pr.rounds, 0, 0, 100000)), correct: Math.round(num(pr.correct, 0, 0, 1e6)),
                      wrong: Math.round(num(pr.wrong, 0, 0, 1e6)), byMode: {} };
+    /* відкриті скрині: без цього бекап «воскрешає» скрині й губить «Скарбничника» */
+    var chs = Array.isArray(raw.chests) ? raw.chests : [];
+    out.chests = [];
+    chs.forEach(function (c) {
+      if (c && isFinite(c.i) && c.i >= 0 && c.i < SEQ.length) { out.chests.push({ i: Math.round(c.i), opened: !!c.opened }); }
+    });
+    if (isFinite(raw.chestsV)) { out.chestsV = Math.round(raw.chestsV); }
+    if (typeof raw.chestsSig === "string" && raw.chestsSig.length < 60) { out.chestsSig = raw.chestsSig; }
     var bm = (pr.byMode && typeof pr.byMode === "object") ? pr.byMode : {};
     MODES_OK.forEach(function (k) { if (bm[k]) { out.practice.byMode[k] = Math.round(num(bm[k], 0, 0, 1e6)); } });
     /* Альбом карток і лічильник платних раундів — без них бекап губить збірку */
@@ -1680,7 +1688,7 @@
     { name: "Космічна", emoji: "🪐", crest: "art/league_cosmic.webp?v=20261125c", city: "art/city_cosmic.webp?v=20261125c", color: "#6f7dff", need: 26000 },
     { name: "Зоряна", emoji: "🌟", crest: "art/league_starlight.webp?v=20261125b", city: "art/city_starlight.webp?v=20261125b", color: "#ffd166", need: 35000 },
     { name: "Легендарна", emoji: "👑", crest: "art/league_legendary.webp?v=20261125c", city: "art/city_legendary.webp?v=20261125c", color: "#ffd700", need: 45000 },
-    { name: "Небесна", emoji: "✨", crest: "art/league_celestial.webp?v=20261125c", city: "art/city_celestial.webp?v=20261125c", color: "#7fd3ff", need: 55000 }
+    { name: "Небесна", emoji: "✨", crest: "art/league_celestial.webp?v=20261125c", city: "art/city_celestial.webp?v=20261205a", color: "#7fd3ff", need: 55000 }
   ];
   function leagueOf(p) {
     var li = 0;
@@ -1713,27 +1721,50 @@
     return { list: arr.slice(0, 30), rank: rank, promote: rank <= 10, demote: rank >= 26 };
   }
 
-  /* ---------- досягнення ---------- */
+  /* ---------- досягнення (сходинки під поточний масштаб гри: 322 уроки, 32 розділи, 21 ліга) ---------- */
   function achievements(p) {
     var a = [];
-    function add(o) { a.push(o); }
-    add({ id: "first", icon: '<img src="art/icon_star.webp?v=20261120b" class="ico" alt="">', title: "Перший крок", now: Math.min(p.stats.lessons, 1), goal: 1,
-          level: p.stats.lessons >= 1 ? 1 : 0, max: 1, desc: "Пройди перший урок" });
-    add({ id: "ten", icon: '<img src="art/ach_books.webp?v=20261120b" class="ico" alt="">', title: "Старанний", now: Math.min(p.stats.lessons, 10), goal: 10,
-          level: p.stats.lessons >= 10 ? 1 : 0, max: 1, desc: "Пройди 10 уроків" });
-    add({ id: "twentyfive", icon: '<img src="art/ach_boots.webp?v=20261120b" class="ico" alt="">', title: "Марафонець", now: Math.min(p.stats.lessons, 25), goal: 25,
-          level: p.stats.lessons >= 25 ? 1 : 0, max: 1, desc: "Пройди 25 уроків" });
-    add({ id: "perfect5", icon: '<img src="art/ach_target.webp?v=20261120b" class="ico" alt="">', title: "Без помилок", now: Math.min(p.stats.perfect, 5), goal: 5,
-          level: p.stats.perfect >= 5 ? 1 : 0, max: 1, desc: "5 ідеальних уроків" });
-    add({ id: "streak3", icon: '<img src="art/ach_fire.webp?v=20261120b" class="ico" alt="">', title: "Серія", now: Math.min(p.streak, 3), goal: 3,
-          level: p.streak >= 7 ? 3 : p.streak >= 3 ? 1 : 0, max: 3, desc: "Займайся кілька днів підряд" });
-    add({ id: "xp500", icon: '<img src="art/ach_bolt.webp?v=20261120b" class="ico" alt="">', title: "Мудрий", now: Math.min(p.xp, 500), goal: 500,
-          level: p.xp >= 1000 ? 2 : p.xp >= 500 ? 1 : 0, max: 2, desc: "Зароби 500 балів" });
-    add({ id: "gems25", icon: '<img src="art/icon_gem.webp?v=20261120b" class="ico" alt="">', title: "Кристальний", now: Math.min(p.gems, 25), goal: 25,
-          level: p.gems >= 50 ? 2 : p.gems >= 25 ? 1 : 0, max: 2, desc: "Збери 25 кристалів" });
-    add({ id: "league", icon: '<img src="art/icon_trophy.webp?v=20261120b" class="ico" alt="">', title: "Чемпіон", now: leagueOf(p).index, goal: LEAGUES.length - 1,
-          level: leagueOf(p).index >= LEAGUES.length - 1 ? 3 : leagueOf(p).index >= 9 ? 2 : leagueOf(p).index >= 5 ? 1 : 0, max: 3,
-          desc: "Дійди до Зоряної ліги" });
+    function add(o, tiers) {
+      var v = o.val, n = 0;
+      for (var i = 0; i < tiers.length; i++) { if (v >= tiers[i]) { n++; } }
+      var goal = tiers[Math.min(n, tiers.length - 1)];
+      o.now = Math.min(v, goal); o.goal = goal; o.level = n; o.max = tiers.length;
+      delete o.val; a.push(o);
+    }
+    function countKeys(o) { return o && typeof o === "object" ? Object.keys(o).length : 0; }
+    var pw = powersOf(p);
+    var secsDone = countKeys(p.stats.sectionsDone);
+    var cards = countKeys(p.album);
+    var owned = (p.ownedAvatars || []).length;
+    var chestsOpen = (Array.isArray(p.chests) ? p.chests : []).filter(function (c) { return c && c.opened; }).length;
+    var powOwned = countKeys(pw.themes) + countKeys(pw.emblems) + countKeys(pw.adv) + countKeys(pw.leagues) + (pw.albumAll ? 1 : 0);
+    var I = function (f) { return '<img src="art/' + f + '.webp?v=20261120b" class="ico" alt="">'; };
+    add({ id: "first", icon: I("icon_star"), title: "Перший крок", val: p.stats.lessons,
+          desc: "Пройди перший урок" }, [1]);
+    add({ id: "ten", icon: I("ach_books"), title: "Старанний", val: p.stats.lessons,
+          desc: "10 · 50 · 120 · 200 уроків" }, [10, 50, 120, 200]);
+    add({ id: "marathon", icon: I("ach_boots"), title: "Марафонець", val: secsDone,
+          desc: "Повністю проходи розділи" }, [1, 4, 10, 20, SECTIONS.length]);
+    add({ id: "perfect5", icon: I("ach_target"), title: "Без помилок", val: p.stats.perfect,
+          desc: "Ідеальних уроків без жодної помилки" }, [5, 25, 80, 150]);
+    add({ id: "streak3", icon: I("ach_fire"), title: "Серія", val: p.streak,
+          desc: "Займайся кілька днів підряд" }, [3, 17, 40, 70]);
+    add({ id: "xp500", icon: I("ach_bolt"), title: "Мудрий", val: p.xp,
+          desc: "Наколич бали за уроки й тренування" }, [500, 2500, 6000, 12000, 20000]);
+    add({ id: "gems25", icon: I("icon_gem"), title: "Кристальний", val: p.gems,
+          desc: "Тримай на рахунку все більше кристалів" }, [25, 75, 150, 300]);
+    add({ id: "league", icon: I("icon_trophy"), title: "Чемпіон", val: leagueOf(p).index,
+          desc: "Піднімайся лігами вгору" }, [5, 9, 13, 17, LEAGUES.length - 1]);
+    add({ id: "trainer", icon: I("icon_clock"), title: "Тренувальник", val: p.practice.rounds,
+          desc: "Відвідай раунди тренування" }, [1, 10, 30, 60]);
+    add({ id: "squad", icon: I("shop_crown"), title: "Загін мрії", val: owned,
+          desc: "Пригодуй друзів у загін" }, [10, 14, 20, 28]);
+    add({ id: "album", icon: I("icon_check"), title: "Картотека", val: cards,
+          desc: "Збирай картки за розвʼязані задачі" }, [25, 80, 160, 240]);
+    add({ id: "powers", icon: I("shop_lantern"), title: "Суперсильний", val: powOwned,
+          desc: "Купуй суперсили в крамниці профілю" }, [1, 3, 6, 10]);
+    add({ id: "chests", icon: I("icon_chest"), title: "Скарбничник", val: chestsOpen,
+          desc: "Відкривай скрині на мапі" }, [2, 10, 25, 45]);
     return a;
   }
 
