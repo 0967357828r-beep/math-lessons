@@ -238,6 +238,8 @@
       else { text = a + " : x = " + res; ans = b; }
     }
     if (!isFinite(ans) || ans < 1 || ans > 999 || ans !== Math.floor(ans)) { return null; }
+    /* крок розв'язку має бути дитячим: без множення двоцифрових (47 · 2), без 144 : 12 тощо */
+    if (!xStepEasy(xpathParse(text))) { return null; }
     return { type: "num", key: "x", q: text, a: String(ans), gems: item.gems, x: true };
   }
 
@@ -264,6 +266,23 @@
     if (m === "big") { return 300; }   /* «Великі числа» лишаються великими, але не 3585 */
     return 100;
   }
+  /* Чи під силу третьокласнику крок розв'язку A (inv) B = C:
+     множити — тільки одноцифрові (до 10) або круглі десятки; ділити — табличне або на 10;
+     додавати/віднімати — у межах 100. Двоцифрове · одноцифрове (47 · 2) — ЗАБОРОНЕНО. */
+  function xStepEasy(info) {
+    if (!info) { return false; }
+    var A = +info.a, B = +info.b, C = +info.c;
+    if (info.inv === "+" || info.inv === "-") { return Math.max(A, B, C) <= 100; }
+    var small = Math.min(A, B), big = Math.max(A, B);
+    if (info.inv === "\u00b7") {
+      if (small <= 10 && big <= 10) { return true; }
+      return small <= 9 && big % 10 === 0 && big <= 90;
+    }
+    var q = A / B;
+    if (B <= 10 && q <= 9) { return true; }
+    return A % 10 === 0 && A <= 90 && B <= 10;
+  }
+
   function isLight(it) {
     var m = it.key || mode;
     var raw = it.q != null ? it.q : ((it.l || "") + " " + (it.r || ""));
