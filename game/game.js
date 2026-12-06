@@ -1063,6 +1063,7 @@
   var BOOST_CAP_MS = 2 * 60 * 60 * 1000;
   var LEAGUE_CARD_COST = 6;
   var ALBUM_COST = 40;
+  var ADVANCE_MIN = 0.5;        /* ключ-аванс: скільки треба пройти в розділі, що тримає браму */
 
   function powerDef(id) {
     for (var i = 0; i < POWERS.length; i++) { if (POWERS[i].id === id) { return POWERS[i]; } }
@@ -1143,7 +1144,10 @@
       if (target < 0 || target >= SECTIONS.length) { return { error: "nogate", def: def }; }
       if (w.adv[target]) { return { error: "already", def: def }; }
       var prevPr = sectionProgress(p, SECTIONS[blk.index]);
-      if (prevPr.pct < 0.5) { return { error: "early", def: def, pct: Math.round(prevPr.pct * 100) }; }
+      if (prevPr.pct < ADVANCE_MIN) {
+        return { error: "early", def: def, pct: Math.round(prevPr.pct * 100),
+                 need: Math.round(ADVANCE_MIN * 100), title: SECTIONS[blk.index].title };
+      }
     }
     if (id === "hourglass") {
       var wait = HOURGLASS_MS - (Date.now() - (w.hourglassAt || 0));
@@ -1634,9 +1638,11 @@
       hourglassLeft: Math.max(0, HOURGLASS_MS - (Date.now() - (w.hourglassAt || 0))),
       boostLeft: Math.max(0, (p.boostUntil || 0) - Date.now()),
       freezeToday: p.freezeFor === todayStr(),
-      gateSi: gate ? gate.index + 1 : -1,
+      gateSi: (gate && gate.index + 1 < SECTIONS.length) ? gate.index + 1 : -1,
       gateTitle: gate ? SECTIONS[gate.index].title : "",
+      gateNextTitle: (gate && gate.index + 1 < SECTIONS.length) ? SECTIONS[gate.index + 1].title : "",
       gatePct: gate ? Math.round(sectionProgress(p, SECTIONS[gate.index]).pct * 100) : 0,
+      gateMinPct: Math.round(ADVANCE_MIN * 100),
       gemsToAlbum: ALBUM_COST
     };
   }

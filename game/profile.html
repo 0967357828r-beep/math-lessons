@@ -21,7 +21,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261204h"></script>
 <script src="avatars.js?v=20261203c"></script>
-<script src="game.js?v=20261205a"></script>
+<script src="game.js?v=20261206a"></script>
 <script>
 (function () {
   var EMOJI = ["🐸", "🦎", "🐛", "🐌", "🦋", "🐞", "🐢", "🐝", "🦊", "🐼", "🦄", "🐙", "🚀", "🌟"];
@@ -92,8 +92,17 @@
              ">❤️ " + def.hearts + "</button>";
       }
     } else if (def.id === "advance") {
-      b += '<button class="btn blue" data-pow="advance" data-pay="gems">' +
-           (st.gateSi < 0 ? "Усе відкрито" : "Відкрити авансом · 💎 " + def.gems) + "</button>";
+      if (st.gateSi < 0 || st.gateSi >= (Game.SECTIONS || []).length) {
+        b += '<button class="btn ghost" disabled>Усе відкрито</button>';
+      } else {
+        var needPct = st.gateMinPct || 50;
+        var late = (st.gatePct || 0) < needPct;
+        var poor = st.gems < def.gems;
+        b += '<button class="btn blue" data-pow="advance" data-pay="gems"' + (late || poor ? " disabled" : "") + ">" +
+             (poor ? "Треба 💎 " + def.gems + " · у тебе " + st.gems : "Відкрити авансом · 💎 " + def.gems) + "</button>" +
+             '<div class="pl">Наступний: «' + Game.esc(st.gateNextTitle || "") + "» · браму тримає «" +
+             Game.esc(st.gateTitle || "") + "» — " + (st.gatePct || 0) + "% із " + needPct + "%</div>";
+      }
     } else if (def.id === "league") {
       var nx = Game.leagueAlbum().filter(function (x) { return x.next; })[0];
       b += '<button class="btn ghost" data-act="league"' + (nx ? ' data-i="' + nx.index + '"' : " disabled") + ">" +
@@ -391,7 +400,7 @@
     if (e === "active") { return "Мостик уже діє — лишилось " + mmss(r.left || 0); }
     if (e === "nogate") { return "Наступного розділу немає — усе відкрито"; }
     if (e === "already") { return "Уже куплено"; }
-    if (e === "early") { return "Спершу пройди половину розділу «" + (r.def ? "попереднього" : "") + "» — зараз " + r.pct + "%"; }
+    if (e === "early") { return "Спершу пройди половину розділу «" + (r.title || "") + "» — зараз " + r.pct + "% із " + (r.need || 50) + "%"; }
     if (e === "wait") { return "Годинник відпочиває — ще " + mmss(r.left || 0); }
     if (e === "boostcap") { return "Зілля вже на дві години — далі не подовжити"; }
     if (e === "free") { return "Ця ліга вже твоя — безкоштовно"; }
