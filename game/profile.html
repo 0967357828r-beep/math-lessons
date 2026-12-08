@@ -21,7 +21,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261204h"></script>
 <script src="avatars.js?v=20261203c"></script>
-<script src="game.js?v=20261206a"></script>
+<script src="game.js?v=20261208a"></script>
 <script>
 (function () {
   var EMOJI = ["🐸", "🦎", "🐛", "🐌", "🦋", "🐞", "🐢", "🐝", "🦊", "🐼", "🦄", "🐙", "🚀", "🌟"];
@@ -410,22 +410,22 @@
   function openDuel() {
     var d = Game.duelStart();
     if (d.error) { Game.toast("Не вистачає кристалів — треба 10 💎"); return; }
-    var qs = d.questions, i = 0, score = 0, left = 60 + Game.helperDuelSeconds(), timer = null;
+    var qs = d.questions, i = 0, score = 0, left = Math.round((d.ms || 300000) / 1000) + Game.helperDuelSeconds(), timer = null;
     var showDigit = Game.helperDuelDigit();
     openModal(function (box, m) {
       function finish() {
         if (timer) { clearInterval(timer); timer = null; }
         var r = Game.duelFinish(score);
-        box.innerHTML = '<div class="modal-kicker">Дуель завершено</div><h2>' + score + " із 5</h2>" +
+        box.innerHTML = '<div class="modal-kicker">Дуель завершено</div><h2>' + score + " із " + qs.length + "</h2>" +
           '<div class="modal-sub">' + (r.win ? "Твоя виплата: +" + r.win + " 💎" :
-            "Виплати немає — 3 правильні дають +25 💎") + "</div>" +
+            "Виплати немає — 12 правильних дають +25 💎") + "</div>" +
           '<button class="btn blue" id="dClose" style="width:100%">Гаразд' + (r.win ? " · 💎 " + r.gems : "") + "</button>";
         box.querySelector("#dClose").addEventListener("click", function () { closeModal(m); refreshAll(); });
         refreshAll();
       }
       function draw() {
         if (i >= qs.length) { finish(); return; }
-        box.innerHTML = '<div class="modal-kicker">Дуель з Тімком</div><h2>' + (i + 1) + " / 5</h2>" +
+        box.innerHTML = '<div class="modal-kicker">Дуель з Тімком</div><h2>' + (i + 1) + " / " + qs.length + "</h2>" +
           '<div class="modal-sub" id="dsub">⏱ ' + left + " с · правильних: " + score + "</div>" +
           '<div class="duel-q">' + qs[i].q + "</div>" +
           (i === 0 && showDigit ? '<div class="muted" style="text-align:center;font-size:12px;font-weight:800">🔢 Ядро підказує: перша цифра — ' + String(qs[0].a).charAt(0) + "</div>" : "") +

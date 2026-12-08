@@ -106,7 +106,7 @@
 <div class="toast" id="toast"></div>
 <script src="train_bank.js?v=20261203c"></script>
 <script src="train_bank_brackets.js?v=20261127e"></script>
-<script src="game.js?v=20261205a"></script>
+<script src="game.js?v=20261208a"></script>
 <script>
 (function () {
   Game.renderSidebar("train");
@@ -128,7 +128,7 @@
     { id: "x", label: "Ікси · 6 💎" },
     { id: "big", label: "Великі числа" },
     { id: "chain", label: "Три дії" },
-    { id: "paren", label: "Дужки" },
+    { id: "paren", label: "Дужки · 6 💎" },
     { id: "times", label: "Двоцифрові" },
     { id: "mix", label: "Мішане" },
     { id: "cmp", label: "Порівняння" }
@@ -141,7 +141,7 @@
   var paying = false;   /* чи цей раунд ще платить 💎 (ліміт 3 раунди на добу) */
 
   function rewardOf(cur) {
-    return mode === "x" ? 6 : 3;   /* ікси — найвища ставка тренування: 6 💎 за правильну */
+    return mode === "x" ? 6 : (mode === "paren" ? 6 : 3);   /* ікси та дужки — найвища ставка тренування: 6 💎 за правильну */
   }
 
   function loadRetry() {

@@ -1046,7 +1046,7 @@
       eff: "Значок на золотих картках Альбому", lim: "4 емблеми на вибір" },
 
     { id: "duel", cat: "duel", ico: "⚔️", name: "Дуель з Тімком", gems: 10,
-      eff: "5 прикладів на швидкість: 3/5 → +25 💎, 5/5 → +40 💎", lim: "Результат — за вміння" },
+      eff: "20 прикладів за 5 хв на швидкість: 12/20 → +25 💎, 20/20 → +40 💎", lim: "Результат — за вміння" },
     { id: "trial3", cat: "duel", ico: "🎯", name: "Трійка на розбір", gems: 6,
       eff: "Три схожі задачі на слабке місце + підказка", lim: "Бере найчастішу помилку" }
   ];
@@ -1301,14 +1301,15 @@
     return { shield: false, thought: false, lives: p.lives };
   }
 
-  /* ---------- дуель: 5 прикладів, виплата за результат ---------- */
+  /* ---------- дуель: 20 прикладів за 5 хв, виплата за результат ---------- */
+  var DUEL_N = 20, DUEL_MS = 300000;
   function ri(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
   function duelStart() {
     var p = load();
     if (p.gems < 10) { return { error: "gems", need: 10 }; }
     p.gems -= 10; save(p);
     var qs = [], guard = 0;
-    while (qs.length < 5 && guard++ < 60) {
+    while (qs.length < DUEL_N && guard++ < 400) {
       var kind = ri(0, 3), q, a;
       if (kind === 0) { var x = ri(11, 58), y = ri(12, 39); q = x + " + " + y; a = x + y; }
       else if (kind === 1) { var x2 = ri(32, 96), y2 = ri(11, 29); q = x2 + " − " + y2; a = x2 - y2; }
@@ -1316,15 +1317,15 @@
       else { var b4 = ri(3, 9), a4 = ri(4, 9); q = (b4 * a4) + " : " + b4; a = a4; }
       if (qs.filter(function (z) { return z.q === q; }).length === 0) { qs.push({ q: q, a: a }); }
     }
-    return { questions: qs, gems: p.gems };
+    return { questions: qs, gems: p.gems, ms: DUEL_MS };
   }
   function duelFinish(correct) {
-    correct = Math.max(0, Math.min(5, Math.round(correct)));
+    correct = Math.max(0, Math.min(DUEL_N, Math.round(correct)));
     var p = load();
-    var win = correct >= 5 ? 40 : correct >= 3 ? 25 : 0;
+    var win = correct >= DUEL_N ? 40 : correct >= Math.ceil(DUEL_N * 3 / 5) ? 25 : 0;
     if (win) {
       win += gemBonusP(p, "duel").amt;                 /* Воллі: +3 за перемогу */
-      if (correct >= 5) { win += gemBonusP(p, "duel5").amt; }  /* Грайм: +10 за 5/5 */
+      if (correct >= DUEL_N) { win += gemBonusP(p, "duel5").amt; }  /* Грайм: +10 за всі правильні */
       p.gems += win;
     }
     save(p);
