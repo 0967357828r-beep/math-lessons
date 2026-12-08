@@ -21,7 +21,7 @@
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261204h"></script>
 <script src="avatars.js?v=20261203c"></script>
-<script src="game.js?v=20261208a"></script>
+<script src="game.js?v=20261208b"></script>
 <script>
 (function () {
   var EMOJI = ["🐸", "🦎", "🐛", "🐌", "🦋", "🐞", "🐢", "🐝", "🦊", "🐼", "🦄", "🐙", "🚀", "🌟"];
@@ -418,7 +418,7 @@
         var r = Game.duelFinish(score);
         box.innerHTML = '<div class="modal-kicker">Дуель завершено</div><h2>' + score + " із " + qs.length + "</h2>" +
           '<div class="modal-sub">' + (r.win ? "Твоя виплата: +" + r.win + " 💎" :
-            "Виплати немає — 12 правильних дають +25 💎") + "</div>" +
+            "Виплати немає — 9 правильних дають +25 💎") + "</div>" +
           '<button class="btn blue" id="dClose" style="width:100%">Гаразд' + (r.win ? " · 💎 " + r.gems : "") + "</button>";
         box.querySelector("#dClose").addEventListener("click", function () { closeModal(m); refreshAll(); });
         refreshAll();
