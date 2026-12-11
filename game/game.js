@@ -965,8 +965,8 @@
     if (LESSON_MODE[s.id] === undefined && LESSON_MODE[base] !== undefined) { LESSON_MODE[s.id] = LESSON_MODE[base]; }
   });
 
-  /* тренування: один раунд на режим раз на TRAIN_COOLDOWN (1 година) */
-  var TRAIN_COOLDOWN = 60 * 60 * 1000;
+  /* тренування: один раунд на режим раз на TRAIN_COOLDOWN (30 хв) */
+  var TRAIN_COOLDOWN = 30 * 60 * 1000;
   function trainReady(mode) {
     var p = load();
     var t = p.trainAt[mode] || 0;
@@ -1035,8 +1035,8 @@
     { id: "album", cat: "probe", ico: "📚", name: "Альбом усіх 21 ліги", gems: 40,
       eff: "Уся драбина ліг із містами й порогами", lim: "Разом дешевше, ніж по одній" },
 
-    { id: "hourglass", cat: "time", ico: "⏳", name: "Пісочний годинник", gems: 20,
-      eff: "Скидає годинну перерву тренування", lim: "Раз на годину" },
+    { id: "hourglass", cat: "time", ico: "⏳", name: "Пісочний годинник", gems: 15,
+      eff: "Скидає 30-хвилинну перерву тренування", lim: "Раз на годину" },
     { id: "brew", cat: "time", ico: "🧪", name: "Подовжити зілля", gems: 12,
       eff: "+20 хв подвоєння XP до того, що вже діє", lim: "До 2 годин поспіль" },
 

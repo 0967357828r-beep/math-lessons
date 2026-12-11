@@ -106,7 +106,7 @@
 <div class="toast" id="toast"></div>
 <script src="train_bank.js?v=20261203c"></script>
 <script src="train_bank_brackets.js?v=20261127e"></script>
-<script src="game.js?v=20261211c"></script>
+<script src="game.js?v=20261211d"></script>
 <script>
 (function () {
   Game.renderSidebar("train");
@@ -950,7 +950,7 @@
         (mm > 0 ? mm + ' хв ' : '') + (ss < 10 ? '0' : '') + ss + ' с</div>' +
         (nx ? '<button class="btn" id="nextMode">Далі: ' + nx.label + '</button> ' : '') +
         '<a class="btn ghost" href="index.html" style="margin-left:8px">До карти</a>' +
-        '<div class="hint">Кожен розділ тренування — раз на годину. Кожна правильна відповідь: +5 XP і ' +
+        '<div class="hint">Кожен розділ тренування — раз на 30 хвилин. Кожна правильна відповідь: +5 XP і ' +
         (mode === "x" ? "+6 💎 (ікси — найвища ставка)" : "+3 💎") +
         '. За задачі — на карті навчання.</div></div>';
       var b = document.getElementById("nextMode");
