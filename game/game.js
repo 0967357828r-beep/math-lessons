@@ -10,7 +10,7 @@
   var MIN_STREAK = 17;                  /* підлога серії: ніколи не менше 17 днів (Пан Роман, 04.12.2026) */
   var PRACTICE_PAID_ROUNDS = 3;         /* лише перші 3 раунди тренування на добу платять 💎 */
   /* складність розділу: 1 — проста, 2 — кілька дій, 3 — складена / дужки */
-  var DIFF = { tables: 1, xeq: 2, xeq2: 2, xeq: 2, review: 1, add: 1, mul: 1, share: 1, money: 1, units: 1,
+  var DIFF = { tables: 1, tbd: 1, xeq: 2, xeq2: 2, xeq: 2, review: 1, add: 1, mul: 1, share: 1, money: 1, units: 1,
                time: 2, logic: 2, multi: 2, mul2: 2, add2: 2, brk1: 2, brk2: 2,
                compound: 3, big3: 3, big4: 3, swamp: 3, brk3: 3, brk4: 3, brk5: 3 };
   var GEM_TIER = [0, 6, 9, 12];         /* 💎 за першу спробу без купівлі підказки — легасі, ставку задає LESSON_GEMS */
@@ -180,6 +180,9 @@
 { id: "xeq2", emoji: "<img src=\"art/sec_mul.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Ікси · 2: мінус і ділення на x", color: "#ffb84d",
       sub: "Відʼємник і дільник невідомі — знайди x",
       ids: ["xeq201", "xeq202", "xeq203", "xeq204", "xeq205", "xeq206", "xeq207", "xeq208", "xeq209", "xeq210", "xeq211", "xeq212", "xeq213"] },
+{ id: "tbd", emoji: "<img src=\"art/sec_logic.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Таблиці у житті", color: "#2fbf8f",
+      sub: "Зміни, відстані, груші та квитки",
+      ids: ["tbd01", "tbd02", "tbd03", "tbd04", "tbd05", "tbd06", "tbd07", "tbd08", "tbd09", "tbd10", "tbd11", "tbd12", "tbd13", "tbd14", "tbd15"] },
 { id: "review", emoji: "<img src=\"art/sec_logic.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Повторення", color: "#7c6cf5",
       sub: "Задача, рівняння, периметр, діаграма",
       ids: ["rev_steps", "rev_equation", "rev_perimeter", "rev_chart"] }
@@ -965,7 +968,7 @@
     return out;
   }
   var MODES_OK = ["add", "sub", "mul", "div", "big", "chain", "paren", "times", "mix", "cmp"];
-  var SECTION_SHADE = { tables: "#0a8f9c", xeq: "#d97a1f", xeq2: "#b3560f", xeq: "#d97a1f", add: "#46a302", mul: "#cc5549", share: "#e6ac00", money: "#a568cc",
+  var SECTION_SHADE = { tables: "#0a8f9c", tbd: "#0e7f5f", xeq: "#d97a1f", xeq2: "#b3560f", xeq: "#d97a1f", add: "#46a302", mul: "#cc5549", share: "#e6ac00", money: "#a568cc",
                         units: "#cc7800", time: "#cc3c3c", compound: "#46a302", multi: "#9463c9",
                         logic: "#e6ac00", mul2: "#cc7024", review: "#5a4bd0",
                         brk1: "#1587bd", brk2: "#2b6bc7", brk3: "#5838cc", brk4: "#a55cd6", brk5: "#cc3c3c" };
