@@ -78,9 +78,12 @@
 
   /* ---------- розділи: задачі, схожі за типом ---------- */
     var SECTIONS = [
-{ id: "tables", emoji: "<img src=\"art/sec_logic.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Таблиці та дані", color: "#12b5c4",
+{ id: "tables", emoji: "<img src=\"art/sec_logic.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Таблиці та дані · 1", color: "#12b5c4",
       sub: "Читай таблицю, знаходь пропущене",
-      ids: ["tb_vel4", "tb_bud535", "tb_bud535b", "tb_gis_p30", "tb_gis_p31", "tb_bog_p90", "tb_bog2_p18", "tb_ls_p49", "tb_gis2_p76"] },
+      ids: ["tb_vel4", "tb_bud535", "tb_bud535c", "tb_bud535d", "tb_bud535e", "tb_bud535b", "tb_bud535f", "tb_bud535g", "tb_gis_p30", "tb_gis_p31", "tb_gis_p31b", "tb_bog_p90"] },
+{ id: "tables-2", emoji: "<img src=\"art/sec_logic.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Таблиці та дані · 2", color: "#12b5c4",
+      sub: "Читай таблицю, знаходь пропущене",
+      ids: ["tb_bog2_p18", "tb_bog2_p18b", "tb_zai_p63", "tb_ls_p49", "tb_kozak_p42", "tb_gis2_p76", "tb_gis2_p76b"] },
 { id: "add", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Додавання й віднімання · 1", color: "#58cc02",
       sub: "Скільки всього, на скільки більше",
       ids: ["am8_pinecones_pc", "am11_pebbles_pb", "am10_wool_wl", "am10_buses_bs2", "am10_school_party_sv", "am7_checkers_ck", "pies_amphibia_video", "am8_cats_kt"] },
