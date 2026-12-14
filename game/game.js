@@ -10,7 +10,7 @@
   var MIN_STREAK = 17;                  /* підлога серії: ніколи не менше 17 днів (Пан Роман, 04.12.2026) */
   var PRACTICE_PAID_ROUNDS = 3;         /* лише перші 3 раунди тренування на добу платять 💎 */
   /* складність розділу: 1 — проста, 2 — кілька дій, 3 — складена / дужки */
-  var DIFF = { tables: 1, tbd: 1, xeq: 2, xeq2: 2, xeq3: 2, xeq: 2, review: 1, add: 1, mul: 1, share: 1, money: 1, units: 1,
+  var DIFF = { "ls-rev2": 1, "ls-rev1": 1, "ls-rem": 2, "ls-parts": 2, "ls-mul6": 2, "ls-mul5": 2, "ls-mul4": 2, "ls-mul3": 2, "ls-mul2": 2, "ls-mul1": 2, "ls-add2": 2, "ls-add1": 2, tables: 1, tbd: 1, xeq: 2, xeq2: 2, xeq3: 2, xeq: 2, review: 1, add: 1, mul: 1, share: 1, money: 1, units: 1,
                time: 2, logic: 2, multi: 2, mul2: 2, add2: 2, brk1: 2, brk2: 2,
                compound: 3, big3: 3, big4: 3, swamp: 3, brk3: 3, brk4: 3, brk5: 3 };
   var GEM_TIER = [0, 6, 9, 12];         /* 💎 за першу спробу без купівлі підказки — легасі, ставку задає LESSON_GEMS */
@@ -186,6 +186,42 @@
 { id: "xeq3", emoji: "<img src=\"art/sec_mul.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Задача з іксами", color: "#ffcf4d",
       sub: "Сюжетна задача: невідоме число — це x",
       ids: ["xeq301", "xeq302", "xeq303", "xeq304", "xeq305", "xeq306", "xeq307", "xeq308", "xeq309", "xeq310", "xeq311", "xeq312", "xeq313"] },
+{ id: "ls-add1", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Додавання й віднімання стовпчиком · Лишенко 1", color: "#2ea36b",
+      sub: "Більші числа — спокійно, крок за кроком",
+      ids: ["ls2_4", "ls2_13", "ls2_26", "ls2_36", "ls2_37", "ls2_38", "ls2_39", "ls2_52", "ls2_63", "ls2_76", "ls2_80", "ls2_83", "ls2_92", "ls2_98"] },
+{ id: "ls-add2", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Додавання й віднімання стовпчиком · Лишенко 2", color: "#2ea36b",
+      sub: "Більші числа — спокійно, крок за кроком",
+      ids: ["ls2_106", "ls2_108", "ls2_125", "ls2_130", "ls2_137", "ls2_151", "ls2_155", "ls2_163", "ls2_165", "ls2_171", "ls2_173", "ls2_174", "ls2_182", "ls2_189", "ls2_194"] },
+{ id: "ls-mul1", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Множення й ділення · Лишенко 1", color: "#ff7a6b",
+      sub: "Множення міцне — ділення легше",
+      ids: ["ls2_203", "ls2_208", "ls2_230", "ls2_231", "ls2_235", "ls2_237", "ls2_240", "ls2_243", "ls2_255", "ls2_256", "ls2_267", "ls2_269", "ls2_272", "ls2_277", "ls2_279"] },
+{ id: "ls-mul2", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Множення й ділення · Лишенко 2", color: "#ff7a6b",
+      sub: "Множення міцне — ділення легше",
+      ids: ["ls2_285", "ls2_286", "ls2_288", "ls2_289", "ls2_296", "ls2_302", "ls2_304", "ls2_307", "ls2_313", "ls2_319", "ls2_320", "ls2_325", "ls2_330", "ls2_332", "ls2_333"] },
+{ id: "ls-mul3", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Множення й ділення · Лишенко 3", color: "#ff7a6b",
+      sub: "Множення міцне — ділення легше",
+      ids: ["ls2_335", "ls2_338", "ls2_339", "ls2_343", "ls2_346", "ls2_349", "ls2_351", "ls2_356", "ls2_359", "ls2_360", "ls2_373", "ls2_376", "ls2_378", "ls2_379", "ls2_381"] },
+{ id: "ls-mul4", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Множення й ділення · Лишенко 4", color: "#ff7a6b",
+      sub: "Множення міцне — ділення легше",
+      ids: ["ls2_382", "ls2_387", "ls2_393", "ls2_400", "ls2_401", "ls2_404", "ls2_407", "ls2_415", "ls2_419", "ls2_420", "ls2_433", "ls2_441", "ls2_442", "ls2_446", "ls2_457"] },
+{ id: "ls-mul5", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Множення й ділення · Лишенко 5", color: "#ff7a6b",
+      sub: "Множення міцне — ділення легше",
+      ids: ["ls2_466", "ls2_468", "ls2_473", "ls2_474", "ls2_475", "ls2_477", "ls2_479", "ls2_482", "ls2_487", "ls2_501", "ls2_504", "ls2_506", "ls2_507", "ls2_512", "ls2_518"] },
+{ id: "ls-mul6", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Множення й ділення · Лишенко 6", color: "#ff7a6b",
+      sub: "Множення міцне — ділення легше",
+      ids: ["ls2_523", "ls2_525", "ls2_526", "ls2_528", "ls2_529", "ls2_530", "ls2_535", "ls2_540", "ls2_544"] },
+{ id: "ls-parts", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Частини цілого", color: "#0aa3b8",
+      sub: "Половинки, третини й четвертинки",
+      ids: ["ls2_551", "ls2_564", "ls2_567", "ls2_583", "ls2_585", "ls2_593"] },
+{ id: "ls-rem", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Ділення з остачею", color: "#e67e22",
+      sub: "Не поділилося рівно — рахуємо остачу",
+      ids: ["ls2_605", "ls2_616", "ls2_622", "ls2_640", "ls2_647"] },
+{ id: "ls-rev1", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Повторення · Лишенко 1", color: "#7c6cf5",
+      sub: "Усе вивчене — ще раз для міцності",
+      ids: ["ls2_655", "ls2_657", "ls2_659", "ls2_665", "ls2_669", "ls2_674", "ls2_679"] },
+{ id: "ls-rev2", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Повторення · Лишенко 2", color: "#7c6cf5",
+      sub: "Усе вивчене — ще раз для міцності",
+      ids: ["ls2_692", "ls2_711", "ls2_728"] },
 { id: "review", emoji: "<img src=\"art/sec_logic.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Повторення", color: "#7c6cf5",
       sub: "Задача, рівняння, периметр, діаграма",
       ids: ["rev_steps", "rev_equation", "rev_perimeter", "rev_chart"] }
@@ -992,7 +1028,7 @@
     return out;
   }
   var MODES_OK = ["add", "sub", "mul", "div", "big", "chain", "paren", "times", "mix", "cmp"];
-  var SECTION_SHADE = { tables: "#0a8f9c", tbd: "#0e7f5f", xeq: "#d97a1f", xeq2: "#b3560f", xeq3: "#c99700", xeq: "#d97a1f", add: "#46a302", mul: "#cc5549", share: "#e6ac00", money: "#a568cc",
+  var SECTION_SHADE = { "ls-rev2": "#7c6cf5", "ls-rev1": "#7c6cf5", "ls-rem": "#e67e22", "ls-parts": "#0aa3b8", "ls-mul6": "#ff7a6b", "ls-mul5": "#ff7a6b", "ls-mul4": "#ff7a6b", "ls-mul3": "#ff7a6b", "ls-mul2": "#ff7a6b", "ls-mul1": "#ff7a6b", "ls-add2": "#2ea36b", "ls-add1": "#2ea36b", tables: "#0a8f9c", tbd: "#0e7f5f", xeq: "#d97a1f", xeq2: "#b3560f", xeq3: "#c99700", xeq: "#d97a1f", add: "#46a302", mul: "#cc5549", share: "#e6ac00", money: "#a568cc",
                         units: "#cc7800", time: "#cc3c3c", compound: "#46a302", multi: "#9463c9",
                         logic: "#e6ac00", mul2: "#cc7024", review: "#5a4bd0",
                         brk1: "#1587bd", brk2: "#2b6bc7", brk3: "#5838cc", brk4: "#a55cd6", brk5: "#cc3c3c" };
