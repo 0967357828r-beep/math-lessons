@@ -258,6 +258,7 @@
     p.stats.sec = p.stats.sec || 0;
     p.stats.days = p.stats.days || {};
     p.stats.sectionsDone = p.stats.sectionsDone || {};
+    if (p.stats.part1Done === undefined) { p.stats.part1Done = false; }
     p.quests = p.quests || {};
     p.quests.done = p.quests.done || 0;
     p.practice = p.practice || {};
@@ -433,7 +434,10 @@
   }
   /* кубок розділу — фіксована нагорода 15 💎 за кожен пройдений розділ */
   var CUP_GEMS = 15;
+  var PART_GEMS = 100;          /* найбільший сундук першої частини: +100 💎 */
+  var PART_HP = 100;            /* +100 HP; 1 ❤️ = 10 HP, тож повне здоров'я */
   function cupReward(size) { return CUP_GEMS; }
+  function partReward() { return { gems: PART_GEMS, hp: PART_HP, lives: Math.ceil(PART_HP / 10) }; }
   /* ---------- брама розділу: наступний розділ відкривається після 80% попереднього ---------- */
   var SECTION_GATE = 0.8;
   function gateNeed(total) { return Math.max(1, Math.ceil(total * SECTION_GATE)); }
@@ -531,6 +535,7 @@
     if (perfect) { p.quests.perfect += 1; }
     var pos = positionOf(id);
     var trophy = null;
+    var partFinale = null;
     if (pos) {
       var s = SECTIONS[pos.section];
       var prog = sectionProgress(p, s);
@@ -540,6 +545,22 @@
         gems += cup;
         gems += gemBonusP(p, "cup").amt;      /* Лейф / Олівія: +💎 до кубка */
         trophy = { title: s.title, emoji: s.emoji, reward: cup };
+        /* найбільший сундук ПЕРШОЇ частини (останній розділ частини 1 —
+           «Таблиці та дані · 1»): +100 кристалів, повні 100 HP і великий кубок.
+           Наступний розділ уже відкритий брамою (80% пройдено) — сундук лише святкує. */
+        if (pos.section === 0 && !p.stats.part1Done) {
+          p.stats.part1Done = true;
+          var pr2 = partReward();
+          gems += pr2.gems;
+          p.lives = Math.min(MAX_LIVES, p.lives + pr2.lives);
+          p.livesTs = Date.now();
+          trophy.partFinale = true;
+          trophy.partGems = pr2.gems;
+          trophy.partHp = pr2.hp;
+          trophy.nextTitle = SECTIONS[1] ? SECTIONS[1].title : "";
+          partFinale = { gems: pr2.gems, hp: pr2.hp, lives: pr2.lives,
+                         nextTitle: trophy.nextTitle };
+        }
       }
     }
     gems += gemBonusP(p, "lesson").amt;      /* Олеся / Стампі: +💎 за урок */
@@ -845,7 +866,7 @@
     AVATAR_BASE.forEach(function (f) { if (out.ownedAvatars.indexOf(f) < 0) { out.ownedAvatars.push(f); } });
     var st = (raw.stats && typeof raw.stats === "object") ? raw.stats : {};
     out.stats = { lessons: Math.round(num(st.lessons, 0, 0, 100000)), perfect: Math.round(num(st.perfect, 0, 0, 100000)),
-                  sec: Math.round(num(st.sec, 0, 0, 1e9)), days: {}, sectionsDone: {} };
+                  sec: Math.round(num(st.sec, 0, 0, 1e9)), days: {}, sectionsDone: {}, part1Done: !!st.part1Done };
     var days = (st.days && typeof st.days === "object") ? st.days : {};
     Object.keys(days).forEach(function (k) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !days[k]) { return; }
@@ -1911,7 +1932,8 @@
     isDone: isDone, isPerfect: isPerfect, gemsOf: gemsOf, sectionProgress: sectionProgress,
     awardLesson: awardLesson, awardPractice: awardPractice, addGems: addGems,
     taskReward: taskReward, tierOf: tierOf, addCard: addCard, albumStats: albumStats,
-    cupReward: cupReward, CUP_GEMS: CUP_GEMS, LESSON_GEMS: LESSON_GEMS, GEM_TIER: GEM_TIER, DIFF: DIFF,
+    cupReward: cupReward, CUP_GEMS: CUP_GEMS, PART_GEMS: PART_GEMS, PART_HP: PART_HP, partReward: partReward,
+    LESSON_GEMS: LESSON_GEMS, GEM_TIER: GEM_TIER, DIFF: DIFF,
     SECTION_GATE: SECTION_GATE, gateNeed: gateNeed, sectionUnlocked: sectionUnlocked,
     lessonOpen: lessonOpen, isUnlocked: isUnlocked, gateBlocker: gateBlocker,
     finishPracticeRound: finishPracticeRound, loseLife: loseLife,
