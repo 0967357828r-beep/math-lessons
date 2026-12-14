@@ -476,11 +476,19 @@
   function cupReward(size) { return CUP_GEMS; }
   function partReward() { return { gems: PART_GEMS, hp: PART_HP, lives: Math.ceil(PART_HP / 10) }; }
   /* скарбниця частини на карті: відкривається вручну, коли ОПШЛЮВАННЯ (розділ) повністю пройдено */
+  function partLastSectionIndex(which) {
+    for (var i = SECTIONS.length - 1; i >= 0; i--) {
+      var id = SECTIONS[i].id;
+      if (which === 2 && id.indexOf("ls-") === 0) { return i; }
+      if (which === 1 && id.indexOf("ls-") !== 0 && id !== "review") { return i; }
+    }
+    return -1;
+  }
   function claimPartChest(which) {
     var p = load();
-    var secIdx = which === 2 ? 1 : 0;
+    var secIdx = partLastSectionIndex(which);
     var key = which === 2 ? "part2Done" : "part1Done";
-    var sec = SECTIONS[secIdx];
+    var sec = secIdx >= 0 ? SECTIONS[secIdx] : null;
     if (!sec || p.stats[key]) { return null; }
     var prog = sectionProgress(p, sec);
     if (prog.done < prog.total) { return null; }
@@ -1970,7 +1978,7 @@
     isDone: isDone, isPerfect: isPerfect, gemsOf: gemsOf, sectionProgress: sectionProgress,
     awardLesson: awardLesson, awardPractice: awardPractice, addGems: addGems,
     taskReward: taskReward, tierOf: tierOf, addCard: addCard, albumStats: albumStats,
-    cupReward: cupReward, CUP_GEMS: CUP_GEMS, PART_GEMS: PART_GEMS, PART_HP: PART_HP, partReward: partReward, claimPartChest: claimPartChest,
+    cupReward: cupReward, CUP_GEMS: CUP_GEMS, PART_GEMS: PART_GEMS, PART_HP: PART_HP, partReward: partReward, claimPartChest: claimPartChest, partLastSectionIndex: partLastSectionIndex,
     LESSON_GEMS: LESSON_GEMS, GEM_TIER: GEM_TIER, DIFF: DIFF,
     SECTION_GATE: SECTION_GATE, gateNeed: gateNeed, sectionUnlocked: sectionUnlocked,
     lessonOpen: lessonOpen, isUnlocked: isUnlocked, gateBlocker: gateBlocker,

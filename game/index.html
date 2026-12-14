@@ -247,7 +247,7 @@ button.sec-toggle { font:inherit; color:inherit; text-align:left; cursor:pointer
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261214c"></script>
 <script src="avatars.js?v=20261203c"></script>
-<script src="game.js?v=20261214d"></script>
+<script src="game.js?v=20261214e"></script>
 <script>
 (function () {
   var p = Game.load();
@@ -652,7 +652,7 @@ button.sec-toggle { font:inherit; color:inherit; text-align:left; cursor:pointer
       head.style.setProperty("--sec", sec.color);
       head.style.setProperty("--sec-shade", Game.SECTION_SHADE[sec.id] || "#46a302");
       head.innerHTML = '<div class="sh-emoji">' + sec.emoji + '</div>' +
-        '<div class="sh-titlewrap"><div class="sh-kicker">Частина 1 · Розділ ' + (si + 1) + '</div>' +
+        '<div class="sh-titlewrap"><div class="sh-kicker">Частина ' + (sec.id.indexOf("ls-") === 0 || sec.id === "review" ? 2 : 1) + ' · Розділ ' + (si + 1) + '</div>' +
         '<h2>' + sec.title + '</h2>' +
         ((p.powers.adv && p.powers.adv[si]) ? '<div class="sh-debt">🔑 відкрито авансом — борг на карті</div>' : '') +
         ((Game.bridgeLeftMs() > 0 && p.powers.bridgeSi === si) ? '<div class="sh-debt">🌉 проба розділу · ' +
@@ -773,9 +773,10 @@ button.sec-toggle { font:inherit; color:inherit; text-align:left; cursor:pointer
       tstep.appendChild(tnode);
       steps.appendChild(tstep);
 
-      /* скарбниці частин: після розділу 1 — частина 1, після розділу 2 — частина 2 */
-      if (si === 0 || si === 1) {
-        var which = si + 1;
+      /* скарбниці частин: останній розділ частини 1 і останній розділ частини 2 */
+      var partLast1 = Game.partLastSectionIndex(1), partLast2 = Game.partLastSectionIndex(2);
+      if (si === partLast1 || si === partLast2) {
+        var which = si === partLast1 ? 1 : 2;
         var secDoneAll = tp.done === tp.total;
         var claimed = which === 1 ? !!p.stats.part1Done : !!p.stats.part2Done;
         var pc = document.createElement("div");
@@ -793,7 +794,8 @@ button.sec-toggle { font:inherit; color:inherit; text-align:left; cursor:pointer
             if (cl2) { Game.toast("Скарбницю " + w2 + " частини вже відкрито 🏆"); return; }
             if (!done2) {
               var pp = Game.load();
-              var pr = Game.sectionProgress(pp, Game.SECTIONS[w2 - 1]);
+              var li2 = Game.partLastSectionIndex(w2);
+              var pr = Game.sectionProgress(pp, Game.SECTIONS[li2]);
               Game.toast("Скарбниця відкриється, коли пройдеш увесь розділ. Залишилось " +
                          (pr.total - pr.done) + " уроків.");
               return;
