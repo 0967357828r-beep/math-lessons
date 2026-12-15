@@ -485,11 +485,21 @@
   function cupReward(size) { return CUP_GEMS; }
   function partReward() { return { gems: PART_GEMS, hp: PART_HP, lives: Math.ceil(PART_HP / 10) }; }
   /* скарбниця частини на карті: відкривається вручну, коли ОПШЛЮВАННЯ (розділ) повністю пройдено */
+  /* межа частин: частина 2 починається з першого розділу «Лишенка» (ls-*); усе до нього — частина 1,
+     усі пізніші партії (ls-, bud-, review) — частина 2 */
+  function part2StartIndex() {
+    for (var i = 0; i < SECTIONS.length; i++) {
+      if (SECTIONS[i].id.indexOf("ls-") === 0) { return i; }
+    }
+    return SECTIONS.length;
+  }
+  function partOfSection(si) { return si >= part2StartIndex() ? 2 : 1; }
+  /* останній розділ частини: для 1 — розділ перед початком 2-ї, для 2 — останній перед «Повторенням» */
   function partLastSectionIndex(which) {
-    for (var i = SECTIONS.length - 1; i >= 0; i--) {
-      var id = SECTIONS[i].id;
-      if (which === 2 && id.indexOf("ls-") === 0) { return i; }
-      if (which === 1 && id.indexOf("ls-") !== 0 && id !== "review") { return i; }
+    var s2 = part2StartIndex();
+    if (which === 1) { return s2 > 0 ? s2 - 1 : -1; }
+    for (var i = SECTIONS.length - 1; i >= s2; i--) {
+      if (SECTIONS[i].id !== "review") { return i; }
     }
     return -1;
   }
@@ -1987,7 +1997,7 @@
     isDone: isDone, isPerfect: isPerfect, gemsOf: gemsOf, sectionProgress: sectionProgress,
     awardLesson: awardLesson, awardPractice: awardPractice, addGems: addGems,
     taskReward: taskReward, tierOf: tierOf, addCard: addCard, albumStats: albumStats,
-    cupReward: cupReward, CUP_GEMS: CUP_GEMS, PART_GEMS: PART_GEMS, PART_HP: PART_HP, partReward: partReward, claimPartChest: claimPartChest, partLastSectionIndex: partLastSectionIndex,
+    cupReward: cupReward, CUP_GEMS: CUP_GEMS, PART_GEMS: PART_GEMS, PART_HP: PART_HP, partReward: partReward, claimPartChest: claimPartChest, partLastSectionIndex: partLastSectionIndex, partOfSection: partOfSection,
     LESSON_GEMS: LESSON_GEMS, GEM_TIER: GEM_TIER, DIFF: DIFF,
     SECTION_GATE: SECTION_GATE, gateNeed: gateNeed, sectionUnlocked: sectionUnlocked,
     lessonOpen: lessonOpen, isUnlocked: isUnlocked, gateBlocker: gateBlocker,

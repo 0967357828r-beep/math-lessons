@@ -248,7 +248,7 @@ button.sec-toggle { font:inherit; color:inherit; text-align:left; cursor:pointer
 <div class="toast" id="toast"></div>
 <script src="tasks.js?v=20261215b"></script>
 <script src="avatars.js?v=20261203c"></script>
-<script src="game.js?v=20261215b"></script>
+<script src="game.js?v=20261215c"></script>
 <script>
 (function () {
   var p = Game.load();
@@ -653,7 +653,7 @@ button.sec-toggle { font:inherit; color:inherit; text-align:left; cursor:pointer
       head.style.setProperty("--sec", sec.color);
       head.style.setProperty("--sec-shade", Game.SECTION_SHADE[sec.id] || "#46a302");
       head.innerHTML = '<div class="sh-emoji">' + sec.emoji + '</div>' +
-        '<div class="sh-titlewrap"><div class="sh-kicker">Частина ' + (sec.id.indexOf("ls-") === 0 || sec.id === "review" ? 2 : 1) + ' · Розділ ' + (si + 1) + '</div>' +
+        '<div class="sh-titlewrap"><div class="sh-kicker">Частина ' + (Game.partOfSection ? Game.partOfSection(si) : (sec.id.indexOf("ls-") === 0 || sec.id === "review" ? 2 : 1)) + ' · Розділ ' + (si + 1) + '</div>' +
         '<h2>' + sec.title + '</h2>' +
         ((p.powers.adv && p.powers.adv[si]) ? '<div class="sh-debt">🔑 відкрито авансом — борг на карті</div>' : '') +
         ((Game.bridgeLeftMs() > 0 && p.powers.bridgeSi === si) ? '<div class="sh-debt">🌉 проба розділу · ' +
