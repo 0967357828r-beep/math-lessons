@@ -89,6 +89,7 @@ button.sec-toggle { font:inherit; color:inherit; text-align:left; cursor:pointer
 .part-chest-node .fc-img { width:clamp(200px, 30vw, 300px); }
 .part-chest-node.locked .fc-img { filter:grayscale(.7) brightness(.75); animation:none; }
 .part-chest-node.opened .fc-cap { color:#9ccc65; }
+.part-divider { margin: 6px 0 30px; }
   /* ===== найбільший сундук ПЕРШОЇ ЧАСТИНИ: феєрверки, кристали, монети, кубок ===== */
   .part-fx { position:fixed; inset:0; z-index:1400; pointer-events:none; overflow:hidden; }
   .part-fx canvas { position:absolute; inset:0; width:100%; height:100%; }
@@ -245,9 +246,9 @@ button.sec-toggle { font:inherit; color:inherit; text-align:left; cursor:pointer
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="tasks.js?v=20261214c"></script>
+<script src="tasks.js?v=20261215a"></script>
 <script src="avatars.js?v=20261203c"></script>
-<script src="game.js?v=20261214e"></script>
+<script src="game.js?v=20261215a"></script>
 <script>
 (function () {
   var p = Game.load();
@@ -773,40 +774,41 @@ button.sec-toggle { font:inherit; color:inherit; text-align:left; cursor:pointer
       tstep.appendChild(tnode);
       steps.appendChild(tstep);
 
-      /* скарбниці частин: останній розділ частини 1 і останній розділ частини 2 */
-      var partLast1 = Game.partLastSectionIndex(1), partLast2 = Game.partLastSectionIndex(2);
-      if (si === partLast1 || si === partLast2) {
-        var which = si === partLast1 ? 1 : 2;
-        var secDoneAll = tp.done === tp.total;
-        var claimed = which === 1 ? !!p.stats.part1Done : !!p.stats.part2Done;
-        var pc = document.createElement("div");
-        pc.className = "finale-chest part-chest-node" + (claimed ? " opened" : secDoneAll ? " open" : " locked");
-        pc.innerHTML = '<div class="fc-glow"></div>' +
-          '<img class="fc-img" src="art/final_chest.webp?v=20261125k" alt="Скарбниця частини ' + which + '">' +
-          '<div class="fc-cap" style="font-size:clamp(16px,2vw,21px)">Скарбниця ' + which + ' частини</div>' +
-          '<div class="fc-sub">' + (claimed
+      path.appendChild(wrap);
+
+      /* скарбниці-роздільники ПІСЛЯ останніх розділів частин (поза згорнутими розділами) */
+      var partLast1b = Game.partLastSectionIndex(1), partLast2b = Game.partLastSectionIndex(2);
+      if (si === partLast1b || si === partLast2b) {
+        var whichB = si === partLast1b ? 1 : 2;
+        var secDoneAllB = tp.done === tp.total;
+        var claimedB = whichB === 1 ? !!p.stats.part1Done : !!p.stats.part2Done;
+        var partNameB = whichB === 1 ? "першої" : "другої";
+        var pcB = document.createElement("div");
+        pcB.className = "finale-chest part-chest-node part-divider" + (claimedB ? " opened" : secDoneAllB ? " open" : " locked");
+        pcB.innerHTML = '<div class="fc-glow"></div>' +
+          '<img class="fc-img" src="art/final_chest.webp?v=20261125k" alt="Скарбниця ' + partNameB + ' частини">' +
+          '<div class="fc-cap" style="font-size:clamp(16px,2vw,21px)">Скарбниця ' + partNameB + ' частини</div>' +
+          '<div class="fc-sub">' + (claimedB
             ? "Вже відкрито: +" + Game.PART_GEMS + " 💎 · +" + Game.PART_HP + " HP 🏆"
-            : secDoneAll
-              ? "Розділ пройдено! Натисни, щоб відкрити: +" + Game.PART_GEMS + " 💎 · +" + Game.PART_HP + " HP"
-              : "Пройдено " + tp.done + " із " + tp.total + " уроків розділу — відкрий по завершенні") + '</div>';
-        (function (w2, done2, cl2) {
-          pc.addEventListener("click", function () {
-            if (cl2) { Game.toast("Скарбницю " + w2 + " частини вже відкрито 🏆"); return; }
-            if (!done2) {
+            : secDoneAllB
+              ? "Частину пройдено! Натисни, щоб відкрити: +" + Game.PART_GEMS + " 💎 · +" + Game.PART_HP + " HP"
+              : "Пройдено " + tp.done + " із " + tp.total + " уроків розділу «" + Game.esc(sec.title) + "» — скарбниця чекає") + '</div>';
+        (function (wB, doneB, clB, titleB) {
+          pcB.addEventListener("click", function () {
+            if (clB) { Game.toast("Скарбницю " + (wB === 1 ? "першої" : "другої") + " частини вже відкрито 🏆"); return; }
+            if (!doneB) {
               var pp = Game.load();
-              var li2 = Game.partLastSectionIndex(w2);
-              var pr = Game.sectionProgress(pp, Game.SECTIONS[li2]);
-              Game.toast("Скарбниця відкриється, коли пройдеш увесь розділ. Залишилось " +
-                         (pr.total - pr.done) + " уроків.");
+              var liB = Game.partLastSectionIndex(wB);
+              var prB = Game.sectionProgress(pp, Game.SECTIONS[liB]);
+              Game.toast("Скарбниця відкриється, коли пройдеш увесь розділ «" + titleB + "». Залишилось " +
+                         (prB.total - prB.done) + " уроків.");
               return;
             }
-            openPartChest(w2);
+            openPartChest(wB);
           });
-        })(which, secDoneAll, claimed);
-        steps.appendChild(pc);
+        })(whichB, secDoneAllB, claimedB, sec.title);
+        path.appendChild(pcB);
       }
-
-      path.appendChild(wrap);
     });
 
     /* фінальна скарбниця — у самому кінці дороги, після всіх розділів */
