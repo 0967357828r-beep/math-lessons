@@ -10,7 +10,7 @@
   var MIN_STREAK = 17;                  /* підлога серії: ніколи не менше 17 днів (Пан Роман, 04.12.2026) */
   var PRACTICE_PAID_ROUNDS = 3;         /* лише перші 3 раунди тренування на добу платять 💎 */
   /* складність розділу: 1 — проста, 2 — кілька дій, 3 — складена / дужки */
-  var DIFF = { "ls-rev2": 1, "ls-rev1": 1, "ls-rem": 2, "ls-parts": 2, "ls-mul6": 2, "ls-mul5": 2, "ls-mul4": 2, "ls-mul3": 2, "ls-mul2": 2, "ls-mul1": 2, "ls-add2": 2, "ls-add1": 2, tables: 1, tbd: 1, xeq: 2, xeq2: 2, xeq3: 2, xeq: 2, review: 1, add: 1, mul: 1, share: 1, money: 1, units: 1,
+  var DIFF = { "bud-add1": 2, "bud-mul1": 2, "bud-mul2": 2, "ls-rev2": 1, "ls-rev1": 1, "ls-rem": 2, "ls-parts": 2, "ls-mul6": 2, "ls-mul5": 2, "ls-mul4": 2, "ls-mul3": 2, "ls-mul2": 2, "ls-mul1": 2, "ls-add2": 2, "ls-add1": 2, tables: 1, tbd: 1, xeq: 2, xeq2: 2, xeq3: 2, xeq: 2, review: 1, add: 1, mul: 1, share: 1, money: 1, units: 1,
                time: 2, logic: 2, multi: 2, mul2: 2, add2: 2, brk1: 2, brk2: 2,
                compound: 3, big3: 3, big4: 3, swamp: 3, brk3: 3, brk4: 3, brk5: 3 };
   var GEM_TIER = [0, 6, 9, 12];         /* 💎 за першу спробу без купівлі підказки — легасі, ставку задає LESSON_GEMS */
@@ -222,6 +222,15 @@
 { id: "ls-rev2", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Повторення · Лишенко 2", color: "#7c6cf5",
       sub: "Усе вивчене — ще раз для міцності",
       ids: ["ls2_692", "ls2_694", "ls2_702", "ls2_711", "ls2_717", "ls2_728"] },
+{ id: "bud-add1", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Додавання й віднімання · Будна 1", color: "#2ea36b",
+      sub: "Більші числа — спокійно, крок за кроком",
+      ids: ["bud2_120", "bud2_121", "bud2_32", "bud2_9", "bud2_44", "bud2_85", "bud2_94", "bud2_17", "bud2_151", "bud2_162", "bud2_175"] },
+{ id: "bud-mul1", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Множення й ділення · Будна 1", color: "#ff7a6b",
+      sub: "Множення міцне — ділення легше",
+      ids: ["bud2_243", "bud2_257", "bud2_274", "bud2_289", "bud2_317", "bud2_381"] },
+{ id: "bud-mul2", emoji: "<img src=\"art/sec_add.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Множення й ділення · Будна 2", color: "#ff7a6b",
+      sub: "Множення міцне — ділення легше",
+      ids: ["bud2_64", "bud2_67", "bud2_68", "bud2_507", "bud2_517", "bud2_628"] },
 { id: "review", emoji: "<img src=\"art/sec_logic.webp?v=20261120b\" class=\"secico\" alt=\"\">", title: "Повторення", color: "#7c6cf5",
       sub: "Задача, рівняння, периметр, діаграма",
       ids: ["rev_steps", "rev_equation", "rev_perimeter", "rev_chart"] }
@@ -1038,7 +1047,7 @@
     return out;
   }
   var MODES_OK = ["add", "sub", "mul", "div", "big", "chain", "paren", "times", "mix", "cmp"];
-  var SECTION_SHADE = { "ls-rev2": "#7c6cf5", "ls-rev1": "#7c6cf5", "ls-rem": "#e67e22", "ls-parts": "#0aa3b8", "ls-mul6": "#ff7a6b", "ls-mul5": "#ff7a6b", "ls-mul4": "#ff7a6b", "ls-mul3": "#ff7a6b", "ls-mul2": "#ff7a6b", "ls-mul1": "#ff7a6b", "ls-add2": "#2ea36b", "ls-add1": "#2ea36b", tables: "#0a8f9c", tbd: "#0e7f5f", xeq: "#d97a1f", xeq2: "#b3560f", xeq3: "#c99700", xeq: "#d97a1f", add: "#46a302", mul: "#cc5549", share: "#e6ac00", money: "#a568cc",
+  var SECTION_SHADE = { "bud-add1": "#2ea36b", "bud-mul1": "#ff7a6b", "bud-mul2": "#ff7a6b", "ls-rev2": "#7c6cf5", "ls-rev1": "#7c6cf5", "ls-rem": "#e67e22", "ls-parts": "#0aa3b8", "ls-mul6": "#ff7a6b", "ls-mul5": "#ff7a6b", "ls-mul4": "#ff7a6b", "ls-mul3": "#ff7a6b", "ls-mul2": "#ff7a6b", "ls-mul1": "#ff7a6b", "ls-add2": "#2ea36b", "ls-add1": "#2ea36b", tables: "#0a8f9c", tbd: "#0e7f5f", xeq: "#d97a1f", xeq2: "#b3560f", xeq3: "#c99700", xeq: "#d97a1f", add: "#46a302", mul: "#cc5549", share: "#e6ac00", money: "#a568cc",
                         units: "#cc7800", time: "#cc3c3c", compound: "#46a302", multi: "#9463c9",
                         logic: "#e6ac00", mul2: "#cc7024", review: "#5a4bd0",
                         brk1: "#1587bd", brk2: "#2b6bc7", brk3: "#5838cc", brk4: "#a55cd6", brk5: "#cc3c3c" };
