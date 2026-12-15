@@ -19,6 +19,23 @@
             color: #1cb0f6; margin: 10px 0 16px; letter-spacing: 2px; background: #fafafa; }
   .answer.ok { border-color: #58cc02; color: #3f8000; background: #f0fff0; }
   .answer.bad { border-color: #ff4b4b; color: #ea2b2b; background: #fff5f5; }
+  .answer.ok { border-color: #58cc02; color: #3f8000; background: #f0fff0; }
+  /* письмовий розв'язок стовпчиком (додавання, віднімання, множення) */
+  .colwrap { display:flex; flex-direction:column; align-items:center; gap:10px; margin:6px 0 4px; }
+  .colgrid { display:grid; gap:4px; justify-content:center; }
+  .colcell { width:44px; height:48px; text-align:center; font-family:inherit; font-size:24px; font-weight:900;
+             color:#1cb0f6; background:#fafafa; border:3px dashed #cfcfcf; border-radius:10px; outline:none; padding:0; }
+  .colcell:focus { border-style:solid; border-color:#1cb0f6; background:#ddf4ff; }
+  .colcell.fixed { border-color:transparent; background:transparent; color:#fff2e0 !important; cursor:default; text-shadow:0 1px 3px rgba(0,0,0,.8); }
+  .colcell.sign { color:#ff6b57; font-size:26px; }
+  .colcell.carry { width:44px; height:14px; font-size:13px; border:none; background:transparent; color:#ff6b57; padding:0; }
+  .colcell.carry:focus { outline:none; }
+  .colcell.ok { border-color:#58cc02; color:#3f8000; background:#f0fff4; }
+  .colcell.bad { border-color:#ff4b4b; color:#ea2b2b; background:#fff5f5; }
+  .colrow-line { height:4px; min-height:4px; background:#fff2e0; border-radius:2px; box-shadow:0 1px 4px rgba(0,0,0,.7); }
+  .colhint { font-size:14px; font-weight:800; color:#8a7a68; text-align:center; min-height:20px; }
+  @media (max-width: 430px) { .colcell { width:38px; height:44px; font-size:21px; } .colcell.carry { width:38px; } }
+  @media (max-width: 380px) { .colcell { width:34px; height:42px; font-size:20px; } .colcell.carry { width:34px; } }
   .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 330px; margin: 0 auto; }
   .key { border: 2px solid #e5e5e5; border-bottom-width: 4px; background: #fff; border-radius: 12px;
          font: 900 22px inherit; color: #3c3c3c; padding: 12px 0; cursor: pointer; }
@@ -163,7 +180,7 @@
     var o = loadRetry(), k = retryKey(item);
     if (o.items.some(function (x) { return retryKey(x) === k && x.mode === mode; })) { return; }
     o.items.push({ type: item.type, key: item.key, q: item.q, a: item.a,
-                   l: item.l, r: item.r, ans: item.ans, gems: item.gems, mode: mode });
+                   l: item.l, r: item.r, ans: item.ans, gems: item.gems, mode: mode, colMul: !!item.colMul });
     saveRetry(o);
   }
   function removeRetry(item) {
@@ -300,10 +317,23 @@
     return Math.max.apply(null, all) <= cap;
   }
 
+  function twoDigitMulQuestions() {
+    var out = [], seen = {};
+    for (var tries = 0; tries < 600 && out.length < ROUND; tries++) {
+      var a = 12 + Math.floor(Math.random() * 88);          /* 12..99 */
+      var b = 2 + Math.floor(Math.random() * 8);            /* 2..9 */
+      var q = a + " · " + b + "=";
+      if (seen[q]) { continue; }
+      seen[q] = 1;
+      out.push({ type: "num", key: "mul", q: q, a: String(a * b), gems: 3, colMul: true });
+    }
+    return out;
+  }
   function pickQuestions(m) {
     var pool = [];
     var R = ROUND;   // усі режими — 15 завдань за раунд
     if (m === "x") { return xQuestions(); }
+    if (m === "mul") { return twoDigitMulQuestions(); }
     if (m === "mix") {
       ["add", "sub", "mul", "div", "big", "chain", "paren", "times"].forEach(function (k) {
         bank[k].forEach(function (q) { pool.push({ type: "num", key: k, q: q.q, a: q.a, gems: q.gems }); });
@@ -614,7 +644,7 @@
     if (!row) { return; }
     row.innerHTML = "";
     /* звукова підказка в тренуванні прибрана 21.11.2026 — Пан Роман; лишається тільки 🎲 Варіанти */
-    if (cur.type === "cmp") { row.style.display = "none"; return; }
+    if (cur.type === "cmp" || colApplies(cur, mode)) { row.style.display = "none"; return; }
     row.style.display = "flex";
     if (cur.x) {
       var ruleRow = document.getElementById("ruleRow") || row;
@@ -695,6 +725,173 @@
     row.appendChild(optB);
   }
 
+  /* ================= ПИСЬМОВИЙ РОЗВ'ЯЗОК СТОВПЧИКОМ =================
+     Додавання/віднімання — за Лишенком ч.2: одиниці під одиницями,
+     знак ліворуч від верхнього числа, риска під нижнім числом,
+     починаємо з одиниць, перенос — мала цифра над розрядом.
+     Множення двоцифрового на одноцифрове — ДИСТРИБУТИВНИЙ спосіб
+     книжки (24·3 = 20·3 + 4·3), а НЕ класичний стовпчик: у книжці
+     стовпчикового множення немає, є розклад на десятки й одиниці. */
+  var colCtl = null;
+  function parseBin(q) {
+    var m = String(q || "").trim().match(/^(\d+)\s*([+\-−·*:÷])\s*(\d+)\s*(?:=.*)?$/);
+    if (!m) { return null; }
+    var a = parseInt(m[1], 10), op = m[2], b = parseInt(m[3], 10);
+    if (op === "−") { op = "-"; }
+    if (op === "×" || op === "*") { op = "·"; }
+    if (op === "÷") { op = ":"; }
+    return { a: a, op: op, b: b };
+  }
+  function colSpec(q, ans) {
+    var p = parseBin(q);
+    if (!p) { return null; }
+    var a = p.a, b = p.b, op = p.op;
+    var expected = op === "+" ? a + b : op === "-" ? a - b : op === "·" ? a * b : (b !== 0 ? a / b : NaN);
+    if (String(expected) !== String(ans)) { return null; }
+    if (op === "+" || op === "-") {
+      if (op === "-" && a < b) { return null; }
+      var wa = String(a).length, wb = String(b).length;
+      var w = Math.max(wa, wb);
+      /* ширина відповіді: для суми може бути w+1 (47+29=76 — w=2, ok; 87+19=106 — w+1) */
+      var wr = String(expected).length;
+      var width = Math.max(w, wr);
+      var cells = [], carries = [];
+      for (var c = 0; c < width; c++) {
+        var da = parseInt(String(a).padStart(width, "0")[c], 10);
+        var db = parseInt(String(b).padStart(width, "0")[c], 10);
+        cells.push({ a: da, b: db, ans: parseInt(String(expected).padStart(width, "0")[c], 10) });
+      }
+      return { kind: "addsub", op: op, a: a, b: b, width: width, cells: cells };
+    }
+    if (op === "·") {
+      if (a < 11 || a > 99 || b < 2 || b > 9) { return null; }   /* двоцифрове (з десятками) × одноцифрове: дистрибутивний спосіб (як у книжці); ·1 і ·0 лишаються усними */
+      var tens = Math.floor(a / 10) * 10, ones = a % 10;
+      return { kind: "mul", a: a, b: b, tens: tens, ones: ones,
+               pTens: tens * b, pOnes: ones * b, ans: expected };
+    }
+    return null;
+  }
+  function colHTML(spec) {
+    var html = '<div class="colwrap"><div class="colgrid" style="grid-template-columns:repeat(' + (spec.width + 1) + ',auto)">';
+    var i, c;
+    html += '<div class="colcell sign fixed"></div>';
+    for (i = 0; i < spec.width; i++) {
+      var da = String(spec.a).padStart(spec.width, " ")[i];
+      html += '<div class="colcell fixed">' + (da.trim() === "" ? "&nbsp;" : da) + '</div>';
+    }
+    html += '<div class="colcell sign fixed">' + (spec.op === "-" ? "−" : "+") + '</div>';
+    for (i = 0; i < spec.width; i++) {
+      var db = String(spec.b).padStart(spec.width, " ")[i];
+      html += '<div class="colcell fixed">' + (db.trim() === "" ? "&nbsp;" : db) + '</div>';
+    }
+    html += '<div class="colrow-line" style="grid-column:1 / -1"></div>';
+    html += '<div></div>';
+    for (i = 0; i < spec.width; i++) {
+      html += '<input class="colcell ans-cell" data-c="' + i + '" inputmode="numeric" maxlength="1" aria-label="цифра результату">';
+    }
+    html += '</div><div class="colhint" id="colHint"></div></div>';
+    return html;
+  }
+  function colMulSteps(spec) {
+    return [
+      { label: spec.tens + " · " + spec.b + " =", val: spec.pTens },
+      { label: spec.ones + " · " + spec.b + " =", val: spec.pOnes },
+      { label: spec.pTens + " + " + spec.pOnes + " =", val: spec.ans }
+    ];
+  }
+  function colMulHTML(spec) {
+    var steps = colMulSteps(spec);
+    var html = '<div class="colwrap"><div style="font-weight:900;font-size:22px;color:#3c3c3c">' +
+      spec.a + ' · ' + spec.b + ' = ' + spec.tens + '·' + spec.b + ' + ' + spec.ones + '·' + spec.b + '</div><div class="colgrid" style="grid-template-columns:auto auto">';
+    steps.forEach(function (st, idx) {
+      html += '<div style="font-weight:900;font-size:20px;color:#3c3c3c;text-align:right;padding-right:6px">' + esc(st.label) + '</div>' +
+              '<input class="colcell ans-cell" data-c="' + idx + '" inputmode="numeric" style="width:86px;text-align:center" aria-label="проміжний результат">';
+    });
+    html += '</div><div class="colhint" id="colHint"></div></div>';
+    return html;
+  }
+  function colWire(root, spec, getA) {
+    var hint = root.querySelector("#colHint");
+    var cells = Array.prototype.slice.call(root.querySelectorAll(".ans-cell"));
+    cells.forEach(function (inp) {
+      inp.addEventListener("click", function () { inp.focus(); });
+    });
+    function expectedAt(i) {
+      if (spec.kind === "addsub") { return spec.cells[i].ans; }
+      return [spec.pTens, spec.pOnes, spec.ans][i];
+    }
+    function setHint(t) { if (hint) { hint.textContent = t || ""; } }
+    function validate() {
+      var empty = false, ok = true;
+      cells.forEach(function (inp, i) {
+        var v = inp.value.trim();
+        if (v === "") { empty = true; inp.classList.remove("ok", "bad"); return; }
+        var good = parseInt(v, 10) === expectedAt(i);
+        inp.classList.toggle("ok", good);
+        inp.classList.toggle("bad", !good);
+        if (!good) { ok = false; }
+      });
+      if (empty) { return { empty: true, ok: false }; }
+      if (spec.kind === "addsub") {
+        var got = cells.map(function (c) { return c.value.trim(); }).join("");
+        ok = ok && (String(getA()) === got);
+      }
+      return { empty: false, ok: ok };
+    }
+    function focusFirstEmpty() {
+      for (var i = 0; i < cells.length; i++) {
+        if (!cells[i].value.trim()) { cells[i].focus(); return; }
+      }
+      if (cells.length) { cells[0].focus(); }
+    }
+    function typeDigit(d) {
+      var ae = document.activeElement;
+      var target = (ae && ae.classList && ae.classList.contains("ans-cell")) ? ae : null;
+      if (!target) {
+        for (var i = 0; i < cells.length; i++) { if (!cells[i].value.trim()) { target = cells[i]; break; } }
+      }
+      if (!target) { return; }
+      if (spec.kind === "mul") {
+        var vals = colMulSteps(spec).map(function (st) { return String(st.val); });
+        var tIdx = cells.indexOf(target);
+        var cur = target.value.trim();
+        if (cur.length >= vals[tIdx].length) {
+          if (tIdx < cells.length - 1) { target = cells[tIdx + 1]; tIdx++; cur = target.value.trim(); }
+          else { return; }
+        }
+        target.value = (cur + d);
+        target.classList.remove("bad");
+        if (target.value.trim().length >= vals[tIdx].length && tIdx < cells.length - 1) { cells[tIdx + 1].focus(); }
+        return;
+      }
+      target.value = d;
+      target.classList.remove("bad");
+      var idx = cells.indexOf(target);
+      if (idx >= 0 && idx < cells.length - 1 && target.value.trim() !== "") { cells[idx + 1].focus(); }
+    }
+    function backspace() {
+      var ae = document.activeElement;
+      var target = (ae && ae.classList && ae.classList.contains("ans-cell")) ? ae : null;
+      if (!target) { return; }
+      if (target.value.trim() !== "") { target.value = ""; target.classList.remove("ok", "bad"); return; }
+      var idx = cells.indexOf(target);
+      if (idx > 0) { cells[idx - 1].focus(); cells[idx - 1].value = ""; cells[idx - 1].classList.remove("ok", "bad"); }
+    }
+    if (spec.kind === "addsub") {
+      setHint("Починай з одиниць (справа). Цифру пиши в клітинку під рискою; ✓ перевірить увесь стовпчик.");
+    } else {
+      setHint("Розклад: десятки · число, одиниці · число, тоді додай. Пиши кожен результат у свою клітинку.");
+    }
+    return { validate: validate, focusFirstEmpty: focusFirstEmpty, typeDigit: typeDigit, backspace: backspace };
+  }
+  function colApplies(cur, m) {
+    if (!cur || cur.type !== "num" || m === "x" || m === "cmp") { return false; }
+    if ((m !== "add" && m !== "sub" && m !== "mul")) { return false; }
+    if (m === "mul" && !cur.colMul) { return false; }
+    var spec = colSpec(cur.q, cur.a);
+    return !!spec;
+  }
+
   /* ---------- Клітинки проміжних результатів (усі багато-дійові режими) ---------- */
   var stepsCur = [], stepVals = [], stepTarget = -1;
   var xpathCtl = null;
@@ -755,7 +952,7 @@
 
   function renderQuestion() {
     var host = document.getElementById("train");
-    answered = false; typed = ""; xpathCtl = null;
+    answered = false; typed = ""; xpathCtl = null; colCtl = null;
     if (idx >= queue.length) { return renderResult(); }
     var cur = queue[idx];
     var p = Game.load();
@@ -785,6 +982,33 @@
               if (x.getAttribute("data-op") === cur.ans) { x.classList.add("ok"); }
             });
           }
+        });
+      });
+    } else if (colApplies(cur, mode)) {
+      var cspec = colSpec(cur.q, cur.a);
+      stepsCur = []; stepVals = []; stepTarget = -1; colCtl = null;
+      host.innerHTML = '<div class="train-card">' +
+        '<div class="round-bar"><i id="roundBar" style="width:' + Math.round(idx / Math.max(1, queue.length) * 100) + '%"></i></div>' +
+        '<div class="muted" style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:1px">' +
+        'Письмово стовпчиком · ' + (idx + 1) + ' з ' + queue.length + '</div>' +
+        (cspec.kind === "mul" ? colMulHTML(cspec) : colHTML(cspec)) +
+        '<div style="display:none"><div class="answer" id="answer">&nbsp;</div></div>' +
+        '<div class="keypad" id="keypad">' +
+        [1,2,3,4,5,6,7,8,9].map(function (n) { return '<button class="key" data-k="' + n + '">' + n + '</button>'; }).join("") +
+        '<button class="key" data-k="back">⌫</button><button class="key" data-k="0">0</button>' +
+        '<button class="key" data-k="ok" style="background:#58cc02;color:#fff;border-color:#46a302">✓</button>' +
+        '</div>' +
+        '<div class="assist" id="assist"></div>' +
+        '<div class="feedback" id="fb"></div>' +
+        '<div class="hint">Заповни стовпчик цифрами й натисни ✓ — перевіриться весь розвʼязок одразу.</div>' +
+        '</div>';
+      colCtl = colWire(host, cspec, function () { return cur.a; });
+      Array.prototype.forEach.call(host.querySelectorAll(".key"), function (k) {
+        k.addEventListener("click", function () {
+          var v = k.getAttribute("data-k");
+          if (v === "ok") { submit(); return; }
+          if (v === "back") { colCtl.backspace(); return; }
+          if (/^\d$/.test(v)) { colCtl.typeDigit(v); }
         });
       });
     } else {
@@ -889,6 +1113,11 @@
       if (fb) { fb.className = "feedback bad"; fb.textContent = "Правильна відповідь: " + right; }
       var ab = document.getElementById("answer");
       if (ab) { ab.className = "answer bad"; }
+      if (colCtl) {
+        Array.prototype.forEach.call(document.querySelectorAll(".ans-cell"), function (c) {
+          if (!c.classList.contains("ok")) { c.classList.add("bad"); }
+        });
+      }
       var host = document.getElementById("train");
       var btn = document.createElement("div");
       btn.style.cssText = "text-align:center;margin-top:14px";
@@ -902,6 +1131,12 @@
   function submit() {
     if (answered) { return; }
     var cur = queue[idx];
+    if (colCtl) {
+      var cv = colCtl.validate();
+      if (!cv || cv.empty) { colCtl.focusFirstEmpty(); Game.toast("Заповни всі клітинки стовпчика"); return; }
+      finished(cv.ok, cur);
+      return;
+    }
     if (mode === "x" && xpathCtl) {
       var v = xpathCtl.validate();
       if (!v || v.empty) { xpathCtl.focusFirstEmpty(); Game.toast("Заповни всі клітинки розв’язку"); return; }
@@ -984,7 +1219,7 @@
     if (mode === "cmp") { return; }
     /* друкуємо в комірці поля розв'язку — не перехоплюємо клавіші */
     var ae = document.activeElement;
-    if (ae && ae.classList && (ae.classList.contains("xp-cell") || ae.classList.contains("xp-op"))) {
+    if (ae && ae.classList && (ae.classList.contains("xp-cell") || ae.classList.contains("xp-op") || ae.classList.contains("ans-cell"))) {
       if (e.key === "Enter") { submit(); e.preventDefault(); }
       return;
     }
