@@ -351,7 +351,13 @@
         return { type: "num", key: m, q: q.q, a: q.a, gems: q.gems, complex: q.complex, similar: q.similar };
       }).slice(0, R);
     } else {
-      bank[m].forEach(function (q) { pool.push({ type: "num", key: m, q: q.q, a: q.a, gems: q.gems }); });
+      /* add/sub — режими стовпчика: лише бінарні приклади; три доданки (239/2121 add, 50/1873 sub)
+         стовпчик не приймає, і серед раунду раптом з'являлось класичне поле «Обчисли» */
+      var binOnly = (m === "add" || m === "sub");
+      bank[m].forEach(function (q) {
+        if (binOnly && !/^\s*\d+\s*[+\-\u2212]\s*\d+\s*(?:=.*)?$/.test(String(q.q || ""))) { return; }
+        pool.push({ type: "num", key: m, q: q.q, a: q.a, gems: q.gems });
+      });
     }
     var light = pool.filter(function (it) { return isLight(it); });
     if (light.length >= R) { pool = light; }
@@ -732,7 +738,7 @@
      Множення двоцифрового на одноцифрове — ДИСТРИБУТИВНИЙ спосіб
      книжки (24·3 = 20·3 + 4·3), а НЕ класичний стовпчик: у книжці
      стовпчикового множення немає, є розклад на десятки й одиниці. */
-  var colCtl = null;
+  var colCtl = null, colTriedOnce = false;
   function parseBin(q) {
     var m = String(q || "").trim().match(/^(\d+)\s*([+\-−·*:÷])\s*(\d+)\s*(?:=.*)?$/);
     if (!m) { return null; }
@@ -839,6 +845,14 @@
       return { empty: false, ok: ok };
     }
     function focusFirstEmpty() {
+      if (spec.kind === "addsub") {
+        /* одиниці першими: перша порожна клітинка — справа */
+        for (var i = cells.length - 1; i >= 0; i--) {
+          if (!cells[i].value.trim()) { cells[i].focus(); return; }
+        }
+        if (cells.length) { cells[cells.length - 1].focus(); }
+        return;
+      }
       for (var i = 0; i < cells.length; i++) {
         if (!cells[i].value.trim()) { cells[i].focus(); return; }
       }
@@ -848,7 +862,12 @@
       var ae = document.activeElement;
       var target = (ae && ae.classList && ae.classList.contains("ans-cell")) ? ae : null;
       if (!target) {
-        for (var i = 0; i < cells.length; i++) { if (!cells[i].value.trim()) { target = cells[i]; break; } }
+        /* стовпчик пишемо з одиниць: перша порожня клітинка — СПРАВА, як у зошиті */
+        if (spec.kind === "addsub") {
+          for (var i = cells.length - 1; i >= 0; i--) { if (!cells[i].value.trim()) { target = cells[i]; break; } }
+        } else {
+          for (var i = 0; i < cells.length; i++) { if (!cells[i].value.trim()) { target = cells[i]; break; } }
+        }
       }
       if (!target) { return; }
       if (spec.kind === "mul") {
@@ -867,7 +886,8 @@
       target.value = d;
       target.classList.remove("bad");
       var idx = cells.indexOf(target);
-      if (idx >= 0 && idx < cells.length - 1 && target.value.trim() !== "") { cells[idx + 1].focus(); }
+      /* фокус іде в старший розряд — ЛІВОРУЧ: одиниці, потім десятки (як пишуть у зошиті) */
+      if (idx > 0 && target.value.trim() !== "") { cells[idx - 1].focus(); }
     }
     function backspace() {
       var ae = document.activeElement;
@@ -875,14 +895,56 @@
       if (!target) { return; }
       if (target.value.trim() !== "") { target.value = ""; target.classList.remove("ok", "bad"); return; }
       var idx = cells.indexOf(target);
-      if (idx > 0) { cells[idx - 1].focus(); cells[idx - 1].value = ""; cells[idx - 1].classList.remove("ok", "bad"); }
+      /* стовпчик: попередньо введена цифра — праворуч; розклад (mul) — клітинка вище */
+      if (spec.kind === "addsub" && idx < cells.length - 1) {
+        cells[idx + 1].focus(); cells[idx + 1].value = ""; cells[idx + 1].classList.remove("ok", "bad");
+      } else if (spec.kind !== "addsub" && idx > 0) {
+        cells[idx - 1].focus(); cells[idx - 1].value = ""; cells[idx - 1].classList.remove("ok", "bad");
+      }
+    }
+    /* динамічна підказка: перенос при додаванні / позичання при відніманні — там, де вони є.
+       Цифр не називаємо — тільки сам хід думки (перенос існує ⇔ якийсь розряд дає суму ≥ 10) */
+    function colHasCarry(a, b) {
+      var w = Math.max(String(a).length, String(b).length);
+      var sa = String(a).padStart(w, "0"), sb = String(b).padStart(w, "0");
+      for (var i = 0; i < w; i++) { if (parseInt(sa[i], 10) + parseInt(sb[i], 10) >= 10) { return true; } }
+      return false;
+    }
+    function colHasBorrow(a, b) {
+      var w = Math.max(String(a).length, String(b).length);
+      var sa = String(a).padStart(w, "0"), sb = String(b).padStart(w, "0");
+      for (var i = 0; i < w; i++) { if (parseInt(sa[i], 10) < parseInt(sb[i], 10)) { return true; } }
+      return false;
     }
     if (spec.kind === "addsub") {
-      setHint("Починай з одиниць (справа). Цифру пиши в клітинку під рискою; ✓ перевірить увесь стовпчик.");
+      var baseHint = "Починай з одиниць (справа). Цифру пиши в клітинку під рискою; ✓ перевірить весь стовпчик.";
+      if (spec.op === "+" && colHasCarry(spec.a, spec.b)) {
+        baseHint = "Починай з одиниць (справа). У цьому прикладі буде перенос: сума цифр 10 чи більше — одиниці пиши, а десяток тримай у голові й додай у старшому розряді.";
+      } else if (spec.op === "-" && colHasBorrow(spec.a, spec.b)) {
+        baseHint = "Починай з одиниць (справа). Тут буде позичання: якщо цифра зменшуваного менша — позич десяток (до одиниць додай 10, у старшому розряді стане на 1 менше).";
+      }
+      setHint(baseHint);
     } else {
       setHint("Розклад: десятки · число, одиниці · число, тоді додай. Пиши кожен результат у свою клітинку.");
     }
-    return { validate: validate, focusFirstEmpty: focusFirstEmpty, typeDigit: typeDigit, backspace: backspace };
+    /* друга спроба: фокус на першу хибну клітинку (стовпчик — з одиниць, тобто справа) */
+    function focusFirstWrong() {
+      var order = (spec.kind === "addsub") ? cells.slice().reverse() : cells;
+      for (var i = 0; i < order.length; i++) {
+        if (order[i].classList.contains("bad")) { order[i].focus(); return; }
+      }
+      focusFirstEmpty();
+    }
+    /* після другої хиби показати правильний стовпчик прямо в клітинках */
+    function reveal() {
+      cells.forEach(function (inp, i) {
+        inp.value = String(expectedAt(i));
+        inp.classList.remove("bad");
+        inp.classList.add("ok");
+      });
+    }
+    return { validate: validate, focusFirstEmpty: focusFirstEmpty, typeDigit: typeDigit, backspace: backspace,
+             focusFirstWrong: focusFirstWrong, reveal: reveal };
   }
   function colApplies(cur, m) {
     if (!cur || cur.type !== "num" || m === "x" || m === "cmp") { return false; }
@@ -952,7 +1014,7 @@
 
   function renderQuestion() {
     var host = document.getElementById("train");
-    answered = false; typed = ""; xpathCtl = null; colCtl = null;
+    answered = false; typed = ""; xpathCtl = null; colCtl = null; colTriedOnce = false;
     if (idx >= queue.length) { return renderResult(); }
     var cur = queue[idx];
     var p = Game.load();
@@ -968,6 +1030,7 @@
         '<button class="cmp-btn" data-op="=">=</button></div>' +
         '<div class="assist" id="assist"></div>' +
         '<div class="feedback" id="fb"></div>' +
+        '<div id="statline" style="text-align:center;color:#8a7a68;font-weight:800;font-size:12px;margin-top:10px"></div>' +
         '<div class="hint">Помилка не забирає серце — просто спробуй ще</div>' +
         '</div>';
       Array.prototype.forEach.call(host.querySelectorAll(".cmp-btn"), function (b) {
@@ -990,7 +1053,7 @@
       host.innerHTML = '<div class="train-card">' +
         '<div class="round-bar"><i id="roundBar" style="width:' + Math.round(idx / Math.max(1, queue.length) * 100) + '%"></i></div>' +
         '<div class="muted" style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:1px">' +
-        'Письмово стовпчиком · ' + (idx + 1) + ' з ' + queue.length + '</div>' +
+        (cspec.kind === "mul" ? 'Розклад на десятки й одиниці' : 'Письмово стовпчиком') + ' · ' + (idx + 1) + ' з ' + queue.length + '</div>' +
         (cspec.kind === "mul" ? colMulHTML(cspec) : colHTML(cspec)) +
         '<div style="display:none"><div class="answer" id="answer">&nbsp;</div></div>' +
         '<div class="keypad" id="keypad">' +
@@ -1000,9 +1063,12 @@
         '</div>' +
         '<div class="assist" id="assist"></div>' +
         '<div class="feedback" id="fb"></div>' +
+        '<div id="statline" style="text-align:center;color:#8a7a68;font-weight:800;font-size:12px;margin-top:10px"></div>' +
         '<div class="hint">Заповни стовпчик цифрами й натисни ✓ — перевіриться весь розвʼязок одразу.</div>' +
         '</div>';
       colCtl = colWire(host, cspec, function () { return cur.a; });
+      /* фокус одразу на одиницях — дитина пише з одиниць без зайвого тапу */
+      colCtl.focusFirstEmpty();
       Array.prototype.forEach.call(host.querySelectorAll(".key"), function (k) {
         k.addEventListener("click", function () {
           var v = k.getAttribute("data-k");
@@ -1042,6 +1108,7 @@
         '</div>' +
         '<div class="assist" id="assist"></div>' +
         '<div class="feedback" id="fb"></div>' +
+        '<div id="statline" style="text-align:center;color:#8a7a68;font-weight:800;font-size:12px;margin-top:10px"></div>' +
         '<div class="hint">' +        (mode === "x" ? "Пиши розв'язок ланцюжком, як у школі: x = 40 − 16 = 24 — спочатку число з правої частини, тоді обернена дія, тоді відповідь. Коли набереш потрібну кількість цифр, курсор сам перескочить у наступну клітинку. Потім ✓"
                       : (stepHTML ? "Клікни клітинку проміжної дії, впиши результат — він стане зелений. Потім введи відповідь і ✓"
                                   : "Введи відповідь і натисни ✓ (або Enter)")) + '</div>' +
@@ -1134,6 +1201,16 @@
     if (colCtl) {
       var cv = colCtl.validate();
       if (!cv || cv.empty) { colCtl.focusFirstEmpty(); Game.toast("Заповни всі клітинки стовпчика"); return; }
+      /* тренування — не екзамен: перша хиба дає ще одну спробу на червоних клітинках;
+         правильна відповідь і заповнений стовпчик — лише після другої хиби */
+      if (!cv.ok && !colTriedOnce) {
+        colTriedOnce = true;
+        colCtl.focusFirstWrong();
+        var fbTry = document.getElementById("fb");
+        if (fbTry) { fbTry.className = "feedback bad"; fbTry.textContent = "Ще спроба: виправ червоні клітинки й натисни ✓"; }
+        return;
+      }
+      if (!cv.ok) { colCtl.reveal(); }
       finished(cv.ok, cur);
       return;
     }
@@ -1154,13 +1231,25 @@
       var left = Math.ceil(Game.trainLeft(mode) / 1000);
       if (left <= 0) { startRound(); return; }
       var m = Math.floor(left / 60), sec = left % 60;
+      var nx = nextMode();
       host.innerHTML = '<div class="train-card result">' +
         '<div class="big">⏳</div>' +
         '<h2>Відпочинок</h2>' +
         '<div class="muted" style="font-weight:800;margin-bottom:14px">' +
         'Цей розділ тренування вже пройдено. Наступний раз — через ' +
         (m > 0 ? (m + ' хв ') : '') + (sec < 10 ? '0' : '') + sec + ' с.</div>' +
+        (nx ? '<button class="btn" id="lockNext">Далі: ' + nx.label + '</button> ' : '') +
         '<a class="btn ghost" href="index.html">До карти</a></div>';
+      var nb = document.getElementById("lockNext");
+      if (nb) {
+        nb.addEventListener("click", function () {
+          clearInterval(window._trainTimer);
+          mode = nx.id;
+          localStorage.setItem("train_mode", mode);
+          renderModes();
+          startRound();
+        });
+      }
     }
     draw();
     clearInterval(window._trainTimer);
@@ -1196,7 +1285,7 @@
         (nx ? '<button class="btn" id="nextMode">Далі: ' + nx.label + '</button> ' : '') +
         '<a class="btn ghost" href="index.html" style="margin-left:8px">До карти</a>' +
         '<div class="hint">Кожен розділ тренування — раз на 30 хвилин. Кожна правильна відповідь: +5 XP і ' +
-        (mode === "x" ? "+6 💎 (ікси — найвища ставка)" : "+3 💎") +
+        ((mode === "x" || mode === "paren") ? "+6 💎 (найвища ставка)" : "+3 💎") +
         '. За задачі — на карті навчання.</div></div>';
       var b = document.getElementById("nextMode");
       if (b) {
@@ -1220,8 +1309,17 @@
     /* друкуємо в комірці поля розв'язку — не перехоплюємо клавіші */
     var ae = document.activeElement;
     if (ae && ae.classList && (ae.classList.contains("xp-cell") || ae.classList.contains("xp-op") || ae.classList.contains("ans-cell"))) {
+      /* стовпчик: цифра/⌫ у сфокусованій клітинці йдуть через контролер — з автопереходом у старший розряд */
+      if (colCtl && ae.classList.contains("ans-cell") && e.key >= "0" && e.key <= "9") { colCtl.typeDigit(e.key); e.preventDefault(); return; }
+      if (colCtl && ae.classList.contains("ans-cell") && e.key === "Backspace") { colCtl.backspace(); e.preventDefault(); return; }
       if (e.key === "Enter") { submit(); e.preventDefault(); }
       return;
+    }
+    /* стовпчик: фізична клавіатура пише в клітинки, а не в приховане поле відповіді */
+    if (colCtl) {
+      if (e.key >= "0" && e.key <= "9") { colCtl.typeDigit(e.key); e.preventDefault(); return; }
+      if (e.key === "Backspace") { colCtl.backspace(); e.preventDefault(); return; }
+      if (e.key === "Enter") { submit(); e.preventDefault(); return; }
     }
     if (stepTarget >= 0 && (e.key >= "0" && e.key <= "9")) { stepInput(e.key); e.preventDefault(); return; }
     if (stepTarget >= 0 && e.key === "Backspace") { stepInput("back"); e.preventDefault(); return; }
