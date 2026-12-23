@@ -48,6 +48,17 @@ h2{font-weight:900;font-size:clamp(24px,5vw,34px);color:var(--gold)}
 .toast.show{opacity:1;transform:none}
 .rec{color:var(--gold)}
 @media(max-width:420px){.hud-row{font-size:13px}.hearts{min-width:80px;font-size:16px}.ach-grid{grid-template-columns:1fr}}
+  .test-ov{position:absolute;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:rgba(10,8,7,.86);padding:16px}
+  .test-ov.on{display:flex}
+  .test-card{background:rgba(38,30,25,.97);border:2px solid #ffd166;border-radius:18px;padding:16px 16px 14px;width:100%;max-width:540px;max-height:92%;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+  .test-h{font-weight:900;color:#ffd166;font-size:20px;margin-bottom:4px}
+  .test-h small{display:block;color:#cbb898;font-weight:700;font-size:13px}
+  .test-q{color:#fff2e0;font-weight:700;font-size:17px;line-height:1.45;margin:8px 0 12px}
+  .test-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .topt{min-height:54px;border-radius:14px;border:1px solid #3a2e24;background:linear-gradient(#3a2e24,#2a2119);color:#fff2e0;font-weight:800;font-size:17px;cursor:pointer;padding:8px 10px}
+  .topt.good{background:linear-gradient(#9ccc65,#6fae3f);color:#182a0c}
+  .topt.bad{background:linear-gradient(#ff6b57,#c9432f);color:#fff}
+  @media(max-width:400px){.test-q{font-size:15px}.topt{font-size:15px;min-height:50px}}
 </style>
 </head>
 <body>
@@ -73,6 +84,7 @@ h2{font-weight:900;font-size:clamp(24px,5vw,34px);color:var(--gold)}
     <h2 id="rTitle">Раунд пройдено!</h2>
     <div class="stars" id="rStars"><span>★</span><span>★</span><span>★</span></div>
     <p style="margin:6px 0;font-size:18px">Очки раунда: <b class="rec" id="rScore">0</b></p>
+    <p id="rGem" style="margin:2px 0;font-size:16px;color:#9ccc65;font-weight:800;display:none">+1 💎 у Тімолінго</p>
     <button class="btn big" id="bNext">Далі ▶</button>
   </section>
   <section class="screen" id="scr-over">
@@ -88,8 +100,16 @@ h2{font-weight:900;font-size:clamp(24px,5vw,34px);color:var(--gold)}
     <div class="ach-grid" id="achGrid"></div>
     <button class="btn" id="bBack">◀ Назад</button>
   </section>
+  <section class="test-ov" id="testOv">
+    <div class="test-card">
+      <div class="test-h">🍄 Мухомор! <small>Розвʼяжи задачу — і серце вціліє</small></div>
+      <div class="test-q" id="testQ"></div>
+      <div class="test-opts" id="testOpts"></div>
+    </div>
+  </section>
   <div id="toasts"></div>
 </div>
+<script src="tasks.js?v=20261215b"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -114,6 +134,18 @@ function tgLoad(){try{var g=JSON.parse(localStorage.getItem(TG_KEY));return g&&t
 function tgGems(){var g=tgLoad();var n=g&&Number.isFinite(g.gems)?Math.floor(g.gems):0;return Math.max(0,n);}
 function tgPay(n){var g=tgLoad();if(!g)return false;var cur=Number.isFinite(g.gems)?Math.max(0,Math.floor(g.gems)):0;if(cur<n)return false;g.gems=cur-n;try{localStorage.setItem(TG_KEY,JSON.stringify(g));}catch(e){return false;}return true;}
 function tryPlay(){var have=tgGems();if(have<PLAY_COST){toast('Треба '+PLAY_COST+' 💎 — у тебе '+have+' 💎. Заробляй кристали в уроках Тімолінго!',4500);updateMenu();return false;}if(!tgPay(PLAY_COST)){toast('Не вдалося списати кристали — спробуй ще',3500);return false;}audioInit();updateMenu();newGame();return true;}
+
+function tgAdd(n){var g=tgLoad();if(!g)return false;var cur=Number.isFinite(g.gems)?Math.max(0,Math.floor(g.gems)):0;g.gems=cur+n;try{localStorage.setItem(TG_KEY,JSON.stringify(g));}catch(e){return false;}return true;}
+
+/* ---------- мухомор -> задача з навчання ---------- */
+var SELFTEST_MODE=location.search.indexOf('selftest=1')>=0;
+var learnState=null,lastLearnId='';
+function learnEligible(t){return t&&Array.isArray(t.options)&&t.options.length>=2&&typeof t.correct==='number'&&t.options[t.correct]!=null&&/^\d/.test(String(t.options[t.correct]).trim())&&String(t.text||'').length<=200;}
+function learnPool(){var all=Array.isArray(window.TASKS)?window.TASKS:[],elig=all.filter(learnEligible),passed=[];var g=tgLoad();if(g&&g.levels&&typeof g.levels==='object'){var ids=Object.keys(g.levels);for(var i=0;i<ids.length;i++){var lv=g.levels[ids[i]];if(!lv||!lv.done)continue;for(var j=0;j<elig.length;j++)if(elig[j].id===ids[i]){passed.push(elig[j]);break;}}}return passed.length?passed:elig;}
+function pickLearnTask(){var pool=learnPool();if(!pool.length){var a=2+Math.floor(Math.random()*18),b=2+Math.floor(Math.random()*18),c=a+b,opts=[c,c+1,c-2,c+10],sh=opts.slice().sort(function(){return Math.random()-.5;});return {id:'gen',text:a+' + '+b+' = ?',options:sh.map(String),correct:sh.indexOf(c)};}var t=null;for(var k=0;k<8;k++){t=pool[Math.floor(Math.random()*pool.length)];if(t.id!==lastLearnId)break;}lastLearnId=t.id;return t;}
+function openShroomTest(){var task=pickLearnTask();learnState={task:task,busy:false};$('testQ').textContent=task.text;var box=$('testOpts');box.innerHTML='';for(var i=0;i<task.options.length;i++){(function(i){var b=document.createElement('button');b.type='button';b.className='topt';b.textContent=String(task.options[i]);b.addEventListener('click',function(){answerTest(i,b);});box.appendChild(b);})(i);}$('testOv').classList.add('on');}
+function closeTest(){learnState=null;$('testOv').classList.remove('on');}
+function answerTest(i,btn){if(!learnState||learnState.busy)return;var t=learnState.task;if(i===t.correct){learnState.busy=true;sfx('roundWin');toast('Правильно! Серце вціліло ❤️',1600);closeTest();return;}learnState.busy=true;btn.classList.add('bad');var good=$('testOpts').children[t.correct];if(good)good.classList.add('good');toast('Правильна відповідь: '+t.options[t.correct],2400);setTimeout(function(){closeTest();applyShroomHit();},1000);}
 
 /* ---------- audio ---------- */
 let AC=null;
@@ -185,10 +217,11 @@ function catchItem(it){const k=it.kind;
   G.score+=pts;addFx(it.x,it.y,'+'+pts,'#ffd166');
   checkAch({totalGems:P.totalGems,goldTotal:P.goldTotal,hearts:G.hearts,magnetCaught:P.magnetCaught,score:G.score,round:G.round});
 }
-function hitShroom(){if(G.invulnT>0)return;G.hearts--;G.combo=0;G.invulnT=1.6;G.shakeT=.3;G.roundHits++;sfx('shroom');addFx(G.hero.x,G.hero.y-40,'💥','#ff6b57');if(G.hearts<=0)gameOver();}
+function hitShroom(){if(G.invulnT>0||G.over)return;if(SELFTEST_MODE){applyShroomHit();return;}if(learnState)return;sfx('shroom');G.shakeT=.3;openShroomTest();}
+function applyShroomHit(){if(G.invulnT>0||G.over)return;G.hearts--;G.combo=0;G.invulnT=1.6;G.shakeT=.3;G.roundHits++;sfx('shroom');addFx(G.hero.x,G.hero.y-40,'💥','#ff6b57');if(G.hearts<=0)gameOver();}
 function missGround(it){if(it.kind!=='shroom')G.combo=0;}
 
-function roundWon(){P.roundsPlayed++;if(G.round>P.bestRound)P.bestRound=G.round;if(G.score>P.bestScore)P.bestScore=G.score;saveP(P);const stars=G.roundHits===0?3:G.roundHits===1?2:1;$('rTitle').textContent='Раунд '+G.round+' пройдено!';$('rScore').textContent=G.score;[...$('rStars').children].forEach((s,i)=>s.classList.toggle('on',i<stars));checkAch({round:G.round,perfect:G.roundHits===0,score:G.score,roundsPlayed:P.roundsPlayed});show('scr-round');sfx('roundWin');}
+function roundWon(){P.roundsPlayed++;if(G.round>P.bestRound)P.bestRound=G.round;if(G.score>P.bestScore)P.bestScore=G.score;saveP(P);const bonus=tgAdd(1);$('rGem').style.display=bonus?'block':'none';const stars=G.roundHits===0?3:G.roundHits===1?2:1;$('rTitle').textContent='Раунд '+G.round+' пройдено!';$('rScore').textContent=G.score;[...$('rStars').children].forEach((s,i)=>s.classList.toggle('on',i<stars));checkAch({round:G.round,perfect:G.roundHits===0,score:G.score,roundsPlayed:P.roundsPlayed});show('scr-round');sfx('roundWin');}
 function gameOver(){if(G.over)return;G.over=true;sfx('gameOver');const nr=G.score>P.bestScore;if(nr){P.bestScore=G.score;saveP(P);}$('oRound').textContent=G.round;$('oScore').textContent=G.score;$('oStats').innerHTML='Кращий раунд: <b>'+P.bestRound+'</b><br>Найкращі очки: <b class="'+(nr?'rec':'')+'">'+P.bestScore+(nr?' 🎉 новий рекорд!':'')+'</b>';show('scr-over');}
 
 /* ---------- update ---------- */
@@ -252,7 +285,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.scr==='s
 
 /* ---------- loop ---------- */
 let last=performance.now();
-function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(G.scr==='scr-game'&&!G.paused&&!G.over)update(dt);draw();requestAnimationFrame(frame);}
+function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(G.scr==='scr-game'&&!G.paused&&!G.over&&!learnState)update(dt);draw();requestAnimationFrame(frame);}
 
 /* ---------- selftest ---------- */
 function selftest(){let msg='SELFTEST OK games=3';let bk=null;try{bk=localStorage.getItem(KEY);}catch(e){}try{const rng=mulberry32(42);let games=0,magnetTested=false;
