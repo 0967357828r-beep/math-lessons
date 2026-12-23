@@ -754,26 +754,30 @@
     var a = p.a, b = p.b, op = p.op;
     var expected = op === "+" ? a + b : op === "-" ? a - b : op === "·" ? a * b : (b !== 0 ? a / b : NaN);
     if (String(expected) !== String(ans)) { return null; }
+    var wa = String(a).length, wb = String(b).length, wr = String(expected).length;
     if (op === "+" || op === "-") {
       if (op === "-" && a < b) { return null; }
-      var wa = String(a).length, wb = String(b).length;
-      var w = Math.max(wa, wb);
-      /* ширина відповіді: для суми може бути w+1 (47+29=76 — w=2, ok; 87+19=106 — w+1) */
-      var wr = String(expected).length;
-      var width = Math.max(w, wr);
-      var cells = [], carries = [];
-      for (var c = 0; c < width; c++) {
-        var da = parseInt(String(a).padStart(width, "0")[c], 10);
-        var db = parseInt(String(b).padStart(width, "0")[c], 10);
-        cells.push({ a: da, b: db, ans: parseInt(String(expected).padStart(width, "0")[c], 10) });
+      var width = Math.max(wa, wb, wr);
+      /* старші клітинки результату без цифр: 13−6=7 — сімка стоїть під одиницями, порожній десяток лишається пустим (раніше вимагалося вписати 0 і приклад не проходив) */
+      var lead = width - wr;
+      var cells = [], c;
+      for (c = lead; c < width; c++) {
+        cells.push({ ans: parseInt(String(expected)[c - lead], 10) });
       }
-      return { kind: "addsub", op: op, a: a, b: b, width: width, cells: cells };
+      return { kind: "addsub", op: op, a: a, b: b, width: width, lead: lead, cells: cells };
     }
     if (op === "·") {
-      if (a < 11 || a > 99 || b < 2 || b > 9) { return null; }   /* двоцифрове (з десятками) × одноцифрове: дистрибутивний спосіб (як у книжці); ·1 і ·0 лишаються усними */
-      var tens = Math.floor(a / 10) * 10, ones = a % 10;
-      return { kind: "mul", a: a, b: b, tens: tens, ones: ones,
-               pTens: tens * b, pOnes: ones * b, ans: expected };
+      /* двоцифрове × одноцифрове — СПРАВЖНІЙ стовпчик (як додавання): число над числом,
+         знак × ліворуч від нижнього, риска, результат по розрядах під рискою (23.12.2026,
+         Пан Роман: «зроби множення в стовпчик, а не в 3 рядки») */
+      if (a < 11 || a > 99 || b < 2 || b > 9) { return null; }
+      var mwidth = Math.max(wa, wb, wr);
+      var mlead = mwidth - wr;
+      var mcells = [], k;
+      for (k = 0; k < wr; k++) {
+        mcells.push({ ans: parseInt(String(expected)[k], 10) });
+      }
+      return { kind: "mul", op: "·", a: a, b: b, width: mwidth, lead: mlead, cells: mcells };
     }
     return null;
   }
@@ -785,34 +789,18 @@
       var da = String(spec.a).padStart(spec.width, " ")[i];
       html += '<div class="colcell fixed">' + (da.trim() === "" ? "&nbsp;" : da) + '</div>';
     }
-    html += '<div class="colcell sign fixed">' + (spec.op === "-" ? "−" : "+") + '</div>';
+    html += '<div class="colcell sign fixed">' + (spec.op === "-" ? "−" : spec.op === "·" ? "×" : "+") + '</div>';
     for (i = 0; i < spec.width; i++) {
       var db = String(spec.b).padStart(spec.width, " ")[i];
       html += '<div class="colcell fixed">' + (db.trim() === "" ? "&nbsp;" : db) + '</div>';
     }
     html += '<div class="colrow-line" style="grid-column:1 / -1"></div>';
     html += '<div></div>';
+    var lead = spec.lead || 0;
     for (i = 0; i < spec.width; i++) {
-      html += '<input class="colcell ans-cell" data-c="' + i + '" inputmode="numeric" maxlength="1" aria-label="цифра результату">';
+      if (i < lead) { html += '<div></div>'; continue; }   /* старший розряд відповіді коротший — клітинка лишається пустою */
+      html += '<input class="colcell ans-cell" data-c="' + (i - lead) + '" inputmode="numeric" maxlength="1" aria-label="цифра результату">';
     }
-    html += '</div><div class="colhint" id="colHint"></div></div>';
-    return html;
-  }
-  function colMulSteps(spec) {
-    return [
-      { label: spec.tens + " · " + spec.b + " =", val: spec.pTens },
-      { label: spec.ones + " · " + spec.b + " =", val: spec.pOnes },
-      { label: spec.pTens + " + " + spec.pOnes + " =", val: spec.ans }
-    ];
-  }
-  function colMulHTML(spec) {
-    var steps = colMulSteps(spec);
-    var html = '<div class="colwrap"><div style="font-weight:900;font-size:22px;color:#3c3c3c">' +
-      spec.a + ' · ' + spec.b + ' = ' + spec.tens + '·' + spec.b + ' + ' + spec.ones + '·' + spec.b + '</div><div class="colgrid" style="grid-template-columns:auto auto">';
-    steps.forEach(function (st, idx) {
-      html += '<div style="font-weight:900;font-size:20px;color:#3c3c3c;text-align:right;padding-right:6px">' + esc(st.label) + '</div>' +
-              '<input class="colcell ans-cell" data-c="' + idx + '" inputmode="numeric" style="width:86px;text-align:center" aria-label="проміжний результат">';
-    });
     html += '</div><div class="colhint" id="colHint"></div></div>';
     return html;
   }
@@ -822,10 +810,7 @@
     cells.forEach(function (inp) {
       inp.addEventListener("click", function () { inp.focus(); });
     });
-    function expectedAt(i) {
-      if (spec.kind === "addsub") { return spec.cells[i].ans; }
-      return [spec.pTens, spec.pOnes, spec.ans][i];
-    }
+    function expectedAt(i) { return spec.cells[i].ans; }
     function setHint(t) { if (hint) { hint.textContent = t || ""; } }
     function validate() {
       var empty = false, ok = true;
@@ -838,51 +823,25 @@
         if (!good) { ok = false; }
       });
       if (empty) { return { empty: true, ok: false }; }
-      if (spec.kind === "addsub") {
-        var got = cells.map(function (c) { return c.value.trim(); }).join("");
-        ok = ok && (String(getA()) === got);
-      }
+      var got = cells.map(function (c) { return c.value.trim(); }).join("");
+      ok = ok && (String(getA()) === got);
       return { empty: false, ok: ok };
     }
     function focusFirstEmpty() {
-      if (spec.kind === "addsub") {
-        /* одиниці першими: перша порожна клітинка — справа */
-        for (var i = cells.length - 1; i >= 0; i--) {
-          if (!cells[i].value.trim()) { cells[i].focus(); return; }
-        }
-        if (cells.length) { cells[cells.length - 1].focus(); }
-        return;
-      }
-      for (var i = 0; i < cells.length; i++) {
+      /* одиниці першими: перша порожня клітинка — справа */
+      for (var i = cells.length - 1; i >= 0; i--) {
         if (!cells[i].value.trim()) { cells[i].focus(); return; }
       }
-      if (cells.length) { cells[0].focus(); }
+      if (cells.length) { cells[cells.length - 1].focus(); }
     }
     function typeDigit(d) {
       var ae = document.activeElement;
       var target = (ae && ae.classList && ae.classList.contains("ans-cell")) ? ae : null;
       if (!target) {
         /* стовпчик пишемо з одиниць: перша порожня клітинка — СПРАВА, як у зошиті */
-        if (spec.kind === "addsub") {
-          for (var i = cells.length - 1; i >= 0; i--) { if (!cells[i].value.trim()) { target = cells[i]; break; } }
-        } else {
-          for (var i = 0; i < cells.length; i++) { if (!cells[i].value.trim()) { target = cells[i]; break; } }
-        }
+        for (var i = cells.length - 1; i >= 0; i--) { if (!cells[i].value.trim()) { target = cells[i]; break; } }
       }
       if (!target) { return; }
-      if (spec.kind === "mul") {
-        var vals = colMulSteps(spec).map(function (st) { return String(st.val); });
-        var tIdx = cells.indexOf(target);
-        var cur = target.value.trim();
-        if (cur.length >= vals[tIdx].length) {
-          if (tIdx < cells.length - 1) { target = cells[tIdx + 1]; tIdx++; cur = target.value.trim(); }
-          else { return; }
-        }
-        target.value = (cur + d);
-        target.classList.remove("bad");
-        if (target.value.trim().length >= vals[tIdx].length && tIdx < cells.length - 1) { cells[tIdx + 1].focus(); }
-        return;
-      }
       target.value = d;
       target.classList.remove("bad");
       var idx = cells.indexOf(target);
@@ -895,14 +854,12 @@
       if (!target) { return; }
       if (target.value.trim() !== "") { target.value = ""; target.classList.remove("ok", "bad"); return; }
       var idx = cells.indexOf(target);
-      /* стовпчик: попередньо введена цифра — праворуч; розклад (mul) — клітинка вище */
-      if (spec.kind === "addsub" && idx < cells.length - 1) {
+      /* стовпчик: попередньо введена цифра — праворуч (одиниці → десятки → сотні) */
+      if (idx < cells.length - 1) {
         cells[idx + 1].focus(); cells[idx + 1].value = ""; cells[idx + 1].classList.remove("ok", "bad");
-      } else if (spec.kind !== "addsub" && idx > 0) {
-        cells[idx - 1].focus(); cells[idx - 1].value = ""; cells[idx - 1].classList.remove("ok", "bad");
       }
     }
-    /* динамічна підказка: перенос при додаванні / позичання при відніманні — там, де вони є.
+    /* динамічна підказка: перенос при додаванні / позичання при відніманні / перенос при множенні — там, де вони є.
        Цифр не називаємо — тільки сам хід думки (перенос існує ⇔ якийсь розряд дає суму ≥ 10) */
     function colHasCarry(a, b) {
       var w = Math.max(String(a).length, String(b).length);
@@ -916,6 +873,11 @@
       for (var i = 0; i < w; i++) { if (parseInt(sa[i], 10) < parseInt(sb[i], 10)) { return true; } }
       return false;
     }
+    /* у множенні стовпчиком перенос є, якщо одиниці дають ≥10 або добуток десятків виходить двозначним */
+    function colMulHasCarry(a, b) {
+      var ones = a % 10;
+      return ones * b >= 10 || a * b >= 100;
+    }
     if (spec.kind === "addsub") {
       var baseHint = "Починай з одиниць (справа). Цифру пиши в клітинку під рискою; ✓ перевірить весь стовпчик.";
       if (spec.op === "+" && colHasCarry(spec.a, spec.b)) {
@@ -925,11 +887,15 @@
       }
       setHint(baseHint);
     } else {
-      setHint("Розклад: десятки · число, одиниці · число, тоді додай. Пиши кожен результат у свою клітинку.");
+      var mulHint = "Множ стовпчиком: починай з одиниць (справа). Множ одиниці на число й пиши цифру під рискою, тоді десятки.";
+      if (colMulHasCarry(spec.a, spec.b)) {
+        mulHint = "Множ стовпчиком, починай з одиниць (справа). Якщо добуток 10 або більше — пиши його одиниці, а десяток тримай у голові й додай до добутку десятків.";
+      }
+      setHint(mulHint);
     }
     /* друга спроба: фокус на першу хибну клітинку (стовпчик — з одиниць, тобто справа) */
     function focusFirstWrong() {
-      var order = (spec.kind === "addsub") ? cells.slice().reverse() : cells;
+      var order = cells.slice().reverse();
       for (var i = 0; i < order.length; i++) {
         if (order[i].classList.contains("bad")) { order[i].focus(); return; }
       }
@@ -1053,8 +1019,8 @@
       host.innerHTML = '<div class="train-card">' +
         '<div class="round-bar"><i id="roundBar" style="width:' + Math.round(idx / Math.max(1, queue.length) * 100) + '%"></i></div>' +
         '<div class="muted" style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:1px">' +
-        (cspec.kind === "mul" ? 'Розклад на десятки й одиниці' : 'Письмово стовпчиком') + ' · ' + (idx + 1) + ' з ' + queue.length + '</div>' +
-        (cspec.kind === "mul" ? colMulHTML(cspec) : colHTML(cspec)) +
+        (cspec.kind === "mul" ? 'Множення стовпчиком' : 'Письмово стовпчиком') + ' · ' + (idx + 1) + ' з ' + queue.length + '</div>' +
+        colHTML(cspec) +
         '<div style="display:none"><div class="answer" id="answer">&nbsp;</div></div>' +
         '<div class="keypad" id="keypad">' +
         [1,2,3,4,5,6,7,8,9].map(function (n) { return '<button class="key" data-k="' + n + '">' + n + '</button>'; }).join("") +
