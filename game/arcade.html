@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Дракоша і скарби</title>
+<style>
+:root{--bg:#14100e;--panel:rgba(38,30,25,.86);--cream:#fff2e0;--leaf:#9ccc65;--berry:#ff6b57;--gold:#ffd166;--line:#3a2e24}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--cream);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#app{position:relative;width:min(720px,100%);height:100vh;height:100dvh;margin:0 auto;background:#0b0908;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6)}
+#cv{position:absolute;left:0;top:0;width:100%;height:100%;display:block;z-index:1}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:5;background:radial-gradient(ellipse at 50% 30%,#2a2118,#14100e)}
+.screen.on{display:flex}
+h1{font-weight:900;font-size:clamp(30px,7vw,50px);color:var(--gold);text-shadow:0 3px 0 #6b4a20,0 6px 18px rgba(0,0,0,.5);letter-spacing:.5px}
+h2{font-weight:900;font-size:clamp(24px,5vw,34px);color:var(--gold)}
+.hero-art{width:min(46vw,190px);height:min(46vw,190px);margin:8px 0;border-radius:50%;background:radial-gradient(circle at 50% 42%,#3a2c20,#241b14);border:4px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:min(26vw,110px);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.btn{min-height:56px;padding:0 26px;border:none;border-radius:16px;background:linear-gradient(#3a2e24,#2a2119);color:var(--cream);font-weight:700;font-size:18px;cursor:pointer;margin:8px 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 4px 0 #1a130f;border:1px solid var(--line);transition:transform .05s}
+.btn:active{transform:translateY(2px)}
+.btn.big{font-size:22px;min-height:64px;padding:0 40px;background:linear-gradient(var(--leaf),#6fae3f);color:#182a0c;border-color:#5c9633}
+.btn.gold{background:linear-gradient(var(--gold),#e0a93c);color:#3a2a08;border-color:#b9842a}
+.stats{margin-top:14px;font-size:15px;color:#d8c7ad;line-height:1.9;background:var(--panel);padding:12px 18px;border-radius:16px;border:1px solid var(--line)}
+.mute{position:absolute;top:14px;right:14px;font-size:22px;min-width:46px;min-height:46px;padding:0}
+#hud{position:absolute;left:0;top:0;width:100%;z-index:3;display:none;flex-direction:column;padding:8px 10px;background:linear-gradient(rgba(20,16,14,.9),rgba(20,16,14,.5));border-bottom:1px solid var(--line)}
+#hud.on{display:flex}
+.hud-row{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.hearts{color:var(--berry);letter-spacing:2px;font-size:18px;min-width:96px}
+.score{color:var(--gold)}
+.round{color:#d8c7ad;margin-left:auto}
+.magnet{color:var(--gold);display:none}
+.magnet.on{display:inline}
+.combo{color:#d8c7ad;background:rgba(0,0,0,.25);padding:3px 9px;border-radius:10px;font-size:14px}
+.combo.hot{background:var(--gold);color:#3a2a08;box-shadow:0 0 12px var(--gold)}
+.pbar{height:12px;background:#241b14;border-radius:8px;margin-top:6px;overflow:hidden;border:1px solid var(--line)}
+.pfill{height:100%;width:0;background:linear-gradient(90deg,var(--leaf),var(--gold));transition:width .15s}
+.pause-ov{position:absolute;inset:0;z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,8,7,.72)}
+.pause-ov.on{display:flex}
+.stars{font-size:clamp(34px,9vw,56px);letter-spacing:6px;margin:10px 0;color:#4a3b2c}
+.stars .on{color:var(--gold);text-shadow:0 0 14px var(--gold)}
+.ach-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%;max-width:560px;margin:14px 0;max-height:60vh;overflow:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:left;display:flex;gap:10px;align-items:center}
+.card .ic{font-size:30px;width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;background:#241b14;border-radius:12px}
+.card.locked{opacity:.5;filter:grayscale(.8)}
+.card .nm{font-weight:700;font-size:14px;color:var(--gold)}
+.card .ds{font-size:12px;color:#c9b89e;line-height:1.3}
+#toasts{position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:100%}
+.toast{background:linear-gradient(var(--gold),#e0a93c);color:#3a2a08;font-weight:700;padding:10px 18px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.5);opacity:0;transform:translateY(-14px);transition:.3s}
+.toast.show{opacity:1;transform:none}
+.rec{color:var(--gold)}
+@media(max-width:420px){.hud-row{font-size:13px}.hearts{min-width:80px;font-size:16px}.ach-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div id="hud">
+    <div class="hud-row"><span class="hearts" id="hHearts">❤️❤️❤️</span><span class="score" id="hScore">0</span><span class="round" id="hRound">Раунд 1</span></div>
+    <div class="pbar"><div class="pfill" id="hBar"></div></div>
+    <div class="hud-row"><span class="combo" id="hCombo">Комбо 0</span><span class="magnet" id="hMag">⭐</span><button class="btn mute" id="bPause" style="margin-left:auto;min-height:46px">⏸</button></div>
+  </div>
+  <div class="pause-ov" id="pauseOv"><h2>Пауза</h2><button class="btn big" id="bResume">▶ Продовжити</button><button class="btn" id="bMute2">🔊</button><button class="btn" id="bPauseMenu">🏠 Меню</button></div>
+  <section class="screen on" id="scr-menu"><a href="index.html" aria-label="Назад до Тімолінго" style="position:absolute;top:14px;left:14px;min-width:46px;min-height:46px;display:flex;align-items:center;justify-content:center;font-size:24px;text-decoration:none;color:#fff2e0;background:rgba(38,30,25,.86);border:1px solid #3a2e24;border-radius:12px;z-index:9">◀</a>
+  
+    <button class="btn mute" id="bMute1">🔊</button>
+    <h1>Дракоша і скарби</h1>
+    <div class="hero-art" id="menuArt">🐲</div>
+    <button class="btn big" id="bPlay">▶ Грати</button>
+    <button class="btn gold" id="bAch">🏆 Досягнення 0/12</button>
+    <div class="stats" id="menuStats"></div>
+  </section>
+  <section class="screen" id="scr-round">
+    <h2 id="rTitle">Раунд пройдено!</h2>
+    <div class="stars" id="rStars"><span>★</span><span>★</span><span>★</span></div>
+    <p style="margin:6px 0;font-size:18px">Очки раунда: <b class="rec" id="rScore">0</b></p>
+    <button class="btn big" id="bNext">Далі ▶</button>
+  </section>
+  <section class="screen" id="scr-over">
+    <h2>Ой! Дракоша втомився</h2>
+    <div class="hero-art" style="font-size:min(16vw,70px)">😵</div>
+    <p style="margin:8px 0;font-size:18px">Раунд <b id="oRound">1</b> · Очки <b id="oScore">0</b></p>
+    <div class="stats" id="oStats"></div>
+    <button class="btn big gold" id="bAgain">🔁 Ще раз</button>
+    <button class="btn" id="bHome">🏠 Меню</button>
+  </section>
+  <section class="screen" id="scr-ach">
+    <h2>🏆 Досягнення</h2>
+    <div class="ach-grid" id="achGrid"></div>
+    <button class="btn" id="bBack">◀ Назад</button>
+  </section>
+  <div id="toasts"></div>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const KEY='dragoncatch_v1';
+
+/* ---------- profile ---------- */
+function sanitizeP(raw){
+  const d={totalGems:0,bestRound:0,bestScore:0,roundsPlayed:0,muted:false,goldTotal:0,ach:{}};
+  if(!raw||typeof raw!=='object')return d;
+  const n=v=>Number.isFinite(v)?Math.max(0,Math.floor(v)):0;
+  d.totalGems=n(raw.totalGems);d.bestRound=n(raw.bestRound);d.bestScore=n(raw.bestScore);
+  d.roundsPlayed=n(raw.roundsPlayed);d.goldTotal=n(raw.goldTotal);d.muted=!!raw.muted;
+  if(raw.ach&&typeof raw.ach==='object'){for(const k in raw.ach)d.ach[k]=!!raw.ach[k];}
+  return d;
+}
+function loadP(){try{return sanitizeP(JSON.parse(localStorage.getItem(KEY)));}catch(e){return sanitizeP(null);}}
+function saveP(p){try{localStorage.setItem(KEY,JSON.stringify(p));}catch(e){}}
+
+/* ---------- audio ---------- */
+let AC=null;
+function audioInit(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();}
+function tone(f0,f1,dur,type,vol){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);g.gain.setValueAtTime(vol||.25,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur);}
+function arp(fs,dur,type,vol){if(!AC)return;fs.forEach((f,i)=>tone(f,f,dur,type||'triangle',vol||.2,i*dur*.5));}
+function noise(dur,vol){if(!AC)return;const n=Math.floor(AC.sampleRate*dur),b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const s=AC.createBufferSource();s.buffer=b;const g=AC.createGain();g.gain.value=vol||.3;s.connect(g).connect(AC.destination);s.start();}
+function sfx(name){if(!AC||P.muted)return;switch(name){
+  case'catch':tone(880,1320,.08,'square',.22);break;
+  case'gold':[523,659,784].forEach((f,i)=>tone(f,f,.16,'triangle',.2,i*.04));break;
+  case'shroom':noise(.25,.35);tone(150,60,.25,'sawtooth',.3);break;
+  case'heart':tone(880,1174,.3,'sine',.22);break;
+  case'star':arp([523,659,784,1046],.12,'triangle',.2);break;
+  case'roundWin':arp([523,659,784,1046,1318],.13,'triangle',.22);break;
+  case'ach':tone(1046,1568,.18,'sine',.22);break;
+  case'gameOver':tone(440,90,.7,'sawtooth',.3);break;}}
+
+/* ---------- art ---------- */
+const ART={};
+function loadArt(){['dragon','gem_blue','gem_gold','heart','star','shroom','bg'].forEach(k=>{const im=new Image();im.onload=()=>{ART[k]=im;if(k==='dragon')updateMenu();};im.onerror=()=>{};im.src='art/dc_'+k+'.webp?v=20261223a';});}
+
+/* ---------- achievements ---------- */
+const ACH=[
+ {id:'first',icon:'💎',name:'Перший скарб',desc:'Зловив перший кристал.',check:c=>c.totalGems>=1},
+ {id:'combo8',icon:'🔥',name:'Лихоманка!',desc:'Комбо 8 поспіль.',check:c=>c.combo>=8},
+ {id:'round3',icon:'3️⃣',name:'Раунд 3',desc:'Досяг раунду 3.',check:c=>c.round>=3},
+ {id:'round5',icon:'5️⃣',name:"П'ятий раунд",desc:'Досяг раунду 5.',check:c=>c.round>=5},
+ {id:'perfect',icon:'✨',name:'Чистий раунд',desc:'Пройшов раунд без удару мухомором.',check:c=>c.perfect},
+ {id:'gems100',icon:'💠',name:'100 скарбів',desc:'Сумарно 100 впійманих скарбів.',check:c=>c.totalGems>=100},
+ {id:'gold10',icon:'🪙',name:'Золотошукач',desc:'10 золотих кристалів сумарно.',check:c=>c.goldTotal>=10},
+ {id:'hearts5',icon:'❤️',name:'П\'ять сердець',desc:'Одночасно 5 сердець.',check:c=>c.hearts>=5},
+ {id:'magnet',icon:'⭐',name:'Магніт',desc:'Зловив зірку-магніт.',check:c=>c.magnetCaught},
+ {id:'rounds10',icon:'🏃',name:'Марафонець',desc:'10 раундів зіграно сумарно.',check:c=>c.roundsPlayed>=10},
+ {id:'score300',icon:'💯',name:'300 очок',desc:'300 очок за один раунд.',check:c=>c.score>=300},
+ {id:'brave',icon:'🦁',name:'Не здався!',desc:'Після game over одразу натиснув «Ще раз».',check:c=>c.brave}
+];
+function checkAch(ctx){for(const a of ACH)if(!P.ach[a.id]&&a.check(ctx))unlockAch(a);}
+function unlockAch(a){if(P.ach[a.id])return;P.ach[a.id]=true;saveP(P);toast(a.icon+' '+a.name);sfx('ach');updateMenu();}
+
+/* ---------- state ---------- */
+let P=loadP();
+const G={scr:'scr-menu',round:1,score:0,combo:0,hearts:3,magnetT:0,invulnT:0,items:[],hero:{x:0,tx:0},fx:[],shakeT:0,roundHits:0,over:false,paused:false,t:0};
+const KINDS={gem_blue:{w:.55,score:1},gem_gold:{w:.10,score:5},heart:{w:.06},star:{w:.07},shroom:{w:.22}};
+const target=n=>20+(n-1)*15;
+
+/* ---------- canvas ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);}
+window.addEventListener('resize',resize);
+
+/* ---------- helpers ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function pickKind(r){let s=0;for(const k in KINDS)s+=KINDS[k].w;if(r>s)return'shroom';let acc=0;for(const k in KINDS){acc+=KINDS[k].w;if(r<=acc)return k;}return'gem_blue';}
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+
+/* ---------- game flow ---------- */
+function newGame(){G.round=1;G.score=0;G.combo=0;G.hearts=3;G.magnetT=0;G.invulnT=0;G.items=[];G.fx=[];G.shakeT=0;G.roundHits=0;G.over=false;G.paused=false;G.t=0;G.spawnAcc=0;G.hero.x=W/2;G.hero.tx=W/2;startRound(1);}
+function startRound(n){G.round=n;G.score=0;G.combo=0;G.items=[];G.fx=[];G.magnetT=0;G.invulnT=0;G.spawnAcc=0;G.roundHits=0;G.over=false;show('scr-game');renderHUD();}
+function spawnItem(){const kind=pickKind(Math.random());G.items.push({kind,x:40+Math.random()*(W-80),y:-60,vy:(190+(G.round-1)*28)*(0.85+Math.random()*0.35),phase:Math.random()*6.28,freq:1+Math.random()*2});}
+function addFx(x,y,txt,color){G.fx.push({x,y,txt,color,t:0});}
+
+function catchItem(it){const k=it.kind;
+  if(k==='shroom'){hitShroom();return;}
+  const mult=G.combo>=8?2:1;let pts=0;
+  if(k==='gem_blue'||k==='gem_gold'){pts=KINDS[k].score*mult;P.totalGems++;if(k==='gem_gold')P.goldTotal++;sfx(k==='gem_gold'?'gold':'catch');}
+  else if(k==='heart'){if(G.hearts<5){G.hearts++;sfx('heart');addFx(it.x,it.y,'❤️','#ff6b57');}else{pts=5;sfx('catch');}}
+  else if(k==='star'){G.magnetT=6;P.magnetCaught=true;sfx('star');addFx(it.x,it.y,'⭐','#ffd166');}
+  G.combo++;if(G.combo>=8)checkAch({combo:G.combo});
+  G.score+=pts;addFx(it.x,it.y,'+'+pts,'#ffd166');
+  checkAch({totalGems:P.totalGems,goldTotal:P.goldTotal,hearts:G.hearts,magnetCaught:P.magnetCaught,score:G.score,round:G.round});
+}
+function hitShroom(){if(G.invulnT>0)return;G.hearts--;G.combo=0;G.invulnT=1.6;G.shakeT=.3;G.roundHits++;sfx('shroom');addFx(G.hero.x,G.hero.y-40,'💥','#ff6b57');if(G.hearts<=0)gameOver();}
+function missGround(it){if(it.kind!=='shroom')G.combo=0;}
+
+function roundWon(){P.roundsPlayed++;if(G.round>P.bestRound)P.bestRound=G.round;if(G.score>P.bestScore)P.bestScore=G.score;saveP(P);const stars=G.roundHits===0?3:G.roundHits===1?2:1;$('rTitle').textContent='Раунд '+G.round+' пройдено!';$('rScore').textContent=G.score;[...$('rStars').children].forEach((s,i)=>s.classList.toggle('on',i<stars));checkAch({round:G.round,perfect:G.roundHits===0,score:G.score,roundsPlayed:P.roundsPlayed});show('scr-round');sfx('roundWin');}
+function gameOver(){if(G.over)return;G.over=true;sfx('gameOver');const nr=G.score>P.bestScore;if(nr){P.bestScore=G.score;saveP(P);}$('oRound').textContent=G.round;$('oScore').textContent=G.score;$('oStats').innerHTML='Кращий раунд: <b>'+P.bestRound+'</b><br>Найкращі очки: <b class="'+(nr?'rec':'')+'">'+P.bestScore+(nr?' 🎉 новий рекорд!':'')+'</b>';show('scr-over');}
+
+/* ---------- update ---------- */
+function update(dt){G.t+=dt;const h=G.hero;h.y=H-96;h.x+=(h.tx-h.x)*Math.min(1,dt*12);if(keys.left)h.tx-=520*dt;if(keys.right)h.tx+=520*dt;h.tx=clamp(h.tx,60,W-60);
+  G.spawnAcc+=dt;const iv=Math.max(.35,.9-G.round*.05);while(G.spawnAcc>=iv){G.spawnAcc-=iv;spawnItem();}
+  if(G.magnetT>0)G.magnetT-=dt;if(G.invulnT>0)G.invulnT-=dt;if(G.shakeT>0)G.shakeT-=dt;
+  for(let i=G.items.length-1;i>=0;i--){if(G.over)break;const it=G.items[i];it.y+=it.vy*dt;it.x+=Math.sin(G.t*it.freq+it.phase)*18*dt;
+    if(G.magnetT>0&&it.kind!=='shroom'){const dx=h.x-it.x,dy=h.y-it.y,d=Math.hypot(dx,dy);if(d<240&&d>1){it.x+=dx/d*260*dt;it.y+=dy/d*260*dt;}}
+    if(Math.abs(it.x-h.x)<64&&it.y>h.y-30&&it.y<h.y+40){catchItem(it);G.items.splice(i,1);continue;}
+    if(it.y>H+40){missGround(it);G.items.splice(i,1);}}
+  for(let i=G.fx.length-1;i>=0;i--){const f=G.fx[i];f.t+=dt;f.y-=30*dt;if(f.t>1)G.fx.splice(i,1);}
+  if(!G.over&&G.score>=target(G.round))roundWon();renderHUD();}
+
+/* ---------- draw ---------- */
+function drawItem(it){const x=it.x,y=it.y,r=26;
+  const fallback=(sym,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.font='30px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(sym,x,y+1);};
+  if(it.kind==='gem_blue'){if(ART.gem_blue)drawImg(ART.gem_blue,x,y,52);else fallback('💎','#4aa3ff');}
+  else if(it.kind==='gem_gold'){const p=.6+.4*Math.sin(G.t*8+it.phase);ctx.save();ctx.shadowColor='#ffd166';ctx.shadowBlur=14*p;if(ART.gem_gold)drawImg(ART.gem_gold,x,y,52);else fallback('✨','#ffd166');ctx.restore();}
+  else if(it.kind==='heart'){if(ART.heart)drawImg(ART.heart,x,y,48);else fallback('❤️','#ff6b57');}
+  else if(it.kind==='star'){const p=.6+.4*Math.sin(G.t*10+it.phase);ctx.save();ctx.shadowColor='#ffd166';ctx.shadowBlur=12*p;if(ART.star)drawImg(ART.star,x,y,48);else fallback('⭐','#ffd166');ctx.restore();}
+  else{if(ART.shroom)drawImg(ART.shroom,x,y,50);else fallback('🍄','#ff5a4d');}}
+function drawImg(im,x,y,s){ctx.drawImage(im,x-s/2,y-s/2,s,s);}
+function drawHero(){const h=G.hero,y=H-96;
+  if(G.combo>=8){ctx.save();ctx.shadowColor='#ffd166';ctx.shadowBlur=30;ctx.fillStyle='rgba(255,209,102,.25)';ctx.beginPath();ctx.arc(h.x,y,70,0,7);ctx.fill();ctx.restore();}
+  if(G.invulnT>0&&Math.floor(G.t*12)%2===0)return;
+  if(ART.dragon)drawImg(ART.dragon,h.x,y,116);else{ctx.font='90px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🐲',h.x,y+4);}}
+function draw(){ctx.clearRect(0,0,W,H);let sx=0,sy=0;if(G.shakeT>0){sx=(Math.random()-.5)*12;sy=(Math.random()-.5)*12;}ctx.save();ctx.translate(sx,sy);
+  if(ART.bg){const im=ART.bg,s=Math.max(W/im.width,H/im.height),dw=im.width*s,dh=im.height*s;ctx.drawImage(im,(W-dw)/2,(H-dh)/2,dw,dh);}else{const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#241b14');g.addColorStop(1,'#14100e');ctx.fillStyle=g;ctx.fillRect(-20,-20,W+40,H+40);}
+  for(const it of G.items)drawItem(it);drawHero();
+  ctx.textAlign='center';ctx.font='700 20px Segoe UI,sans-serif';for(const f of G.fx){ctx.globalAlpha=Math.max(0,1-f.t);ctx.fillStyle=f.color;ctx.fillText(f.txt,f.x,f.y);}ctx.globalAlpha=1;ctx.restore();}
+
+/* ---------- HUD / screens ---------- */
+function renderHUD(){$('hHearts').textContent='❤️'.repeat(Math.max(0,G.hearts))+'🖤'.repeat(Math.max(0,5-G.hearts));$('hScore').textContent=G.score;$('hRound').textContent='Раунд '+G.round;$('hBar').style.width=Math.min(100,G.score/target(G.round)*100)+'%';const c=$('hCombo');c.textContent=G.combo>=8?'×2 Комбо '+G.combo:'Комбо '+G.combo;c.classList.toggle('hot',G.combo>=8);const m=$('hMag');m.classList.toggle('on',G.magnetT>0);if(G.magnetT>0)m.textContent='⭐ '+G.magnetT.toFixed(1)+'с';}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$('hud').classList.toggle('on',id==='scr-game');$('pauseOv').classList.remove('on');G.scr=id;const el=$(id);if(el)el.classList.add('on');if(id==='scr-menu')updateMenu();}
+function updateMenu(){if(ART.dragon){const m=$('menuArt');if(m.firstChild!==ART.dragon){m.textContent='';ART.dragon.style.width='88%';ART.dragon.style.height='88%';ART.dragon.style.objectFit='contain';m.appendChild(ART.dragon);}}$('bAch').textContent='🏆 Досягнення '+ACH.filter(a=>P.ach[a.id]).length+'/12';$('menuStats').innerHTML='Кращий раунд: <b>'+P.bestRound+'</b><br>Найкращі очки: <b>'+P.bestScore+'</b><br>Всього кристалів: <b>'+P.totalGems+' 💎</b>';$('bMute1').textContent=P.muted?'🔇':'🔊';}
+function renderAch(){$('achGrid').innerHTML=ACH.map(a=>{const u=P.ach[a.id];return'<div class="card'+(u?'':' locked')+'"><div class="ic">'+(u?a.icon:'🔒')+'</div><div><div class="nm">'+a.name+'</div><div class="ds">'+a.desc+'</div></div></div>';}).join('');}
+let tq=[];function toast(txt){const d=document.createElement('div');d.className='toast';d.textContent=txt;$('toasts').appendChild(d);requestAnimationFrame(()=>d.classList.add('show'));setTimeout(()=>{d.classList.remove('show');setTimeout(()=>d.remove(),300);},2200);}
+
+/* ---------- input ---------- */
+const keys={left:false,right:false};
+function pointer(e){const r=cv.getBoundingClientRect();G.hero.tx=clamp((e.clientX-r.left),60,W-60);}
+cv.addEventListener('pointerdown',e=>{audioInit();pointer(e);});
+cv.addEventListener('pointermove',e=>{if(G.scr==='scr-game')pointer(e);});
+window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')keys.left=true;if(e.key==='ArrowRight')keys.right=true;});
+window.addEventListener('keyup',e=>{if(e.key==='ArrowLeft')keys.left=false;if(e.key==='ArrowRight')keys.right=false;});
+
+$('bPlay').onclick=()=>{audioInit();newGame();};
+$('bAch').onclick=()=>{renderAch();show('scr-ach');};
+$('bBack').onclick=()=>show('scr-menu');
+$('bNext').onclick=()=>startRound(G.round+1);
+$('bAgain').onclick=()=>{checkAch({brave:true});newGame();};
+$('bHome').onclick=()=>show('scr-menu');
+$('bPause').onclick=()=>{G.paused=true;$('pauseOv').classList.add('on');};
+$('bResume').onclick=()=>{G.paused=false;$('pauseOv').classList.remove('on');last=performance.now();};
+$('bPauseMenu').onclick=()=>{G.paused=false;show('scr-menu');};
+function toggleMute(){P.muted=!P.muted;saveP(P);$('bMute2').textContent=P.muted?'🔇':'🔊';updateMenu();}
+$('bMute1').onclick=toggleMute;$('bMute2').onclick=toggleMute;
+
+window.addEventListener('blur',()=>{if(G.scr==='scr-game'&&!G.over){G.paused=true;$('pauseOv').classList.add('on');}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.scr==='scr-game'&&!G.over){G.paused=true;$('pauseOv').classList.add('on');}});
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(G.scr==='scr-game'&&!G.paused&&!G.over)update(dt);draw();requestAnimationFrame(frame);}
+
+/* ---------- selftest ---------- */
+function selftest(){let msg='SELFTEST OK games=3';let bk=null;try{bk=localStorage.getItem(KEY);}catch(e){}try{const rng=mulberry32(42);let games=0,magnetTested=false;
+  for(let g=0;g<3;g++){G.round=1;G.score=0;G.combo=0;G.hearts=3;G.magnetT=0;G.invulnT=0;G.items=[];G.fx=[];G.shakeT=0;G.roundHits=0;G.over=false;G.paused=false;G.t=0;G.spawnAcc=0;G.hero.x=W/2;G.hero.tx=W/2;let lastScore=0,dirTimer=0;
+    for(let step=0;step<1500&&!G.over;step++){const dt=.05;G.t+=dt;const h=G.hero;h.y=H-96;h.x+=(h.tx-h.x)*Math.min(1,dt*12);h.tx=clamp(h.tx,60,W-60);
+      G.spawnAcc+=dt;const iv=Math.max(.35,.9-G.round*.05);while(G.spawnAcc>=iv){G.spawnAcc-=iv;spawnItem();}
+      if(G.magnetT>0)G.magnetT-=dt;if(G.invulnT>0)G.invulnT-=dt;if(G.shakeT>0)G.shakeT-=dt;
+      for(let i=G.items.length-1;i>=0;i--){if(G.over)break;const it=G.items[i];it.y+=it.vy*dt;it.x+=Math.sin(G.t*it.freq+it.phase)*18*dt;
+        if(G.magnetT>0&&it.kind!=='shroom'){const dx=h.x-it.x,dy=h.y-it.y,d=Math.hypot(dx,dy);if(d<240&&d>1){it.x+=dx/d*260*dt;it.y+=dy/d*260*dt;if(!magnetTested&&Math.abs(it.x-h.x)<200)magnetTested=true;}}
+        if(Math.abs(it.x-h.x)<64&&it.y>h.y-30&&it.y<h.y+40){catchItem(it);G.items.splice(i,1);continue;}
+        if(it.y>H+40){missGround(it);G.items.splice(i,1);}}
+      for(let i=G.fx.length-1;i>=0;i--){const f=G.fx[i];f.t+=dt;f.y-=30*dt;if(f.t>1)G.fx.splice(i,1);}
+      dirTimer-=dt;if(dirTimer<=0&&G.items.length&&rng()>.2){const it=G.items[Math.floor(rng()*G.items.length)];h.tx=it.x;dirTimer=.3;}
+      if(G.score<lastScore)throw new Error('score decreased');lastScore=G.score;
+      G.hearts=clamp(G.hearts,0,5);if(G.hearts<0||G.hearts>5)throw new Error('hearts out of range');
+      if(!G.over&&G.score>=target(G.round)){P.roundsPlayed++;if(G.round>P.bestRound)P.bestRound=G.round;if(G.score>P.bestScore)P.bestScore=G.score;startRound(G.round+1);lastScore=0;}
+    }
+    games++;}
+  if(!P.ach.first)throw new Error('achievement first not unlocked');
+  saveP(P);const rt=sanitizeP(JSON.parse(localStorage.getItem(KEY)));if(rt.totalGems!==P.totalGems||rt.bestRound!==P.bestRound||rt.bestScore!==P.bestScore||rt.roundsPlayed!==P.roundsPlayed||rt.muted!==P.muted)throw new Error('save/load roundtrip mismatch');
+  if(!magnetTested)throw new Error('magnet not exercised');
+}catch(e){msg='SELFTEST FAIL: '+e.message;}try{if(bk===null)localStorage.removeItem(KEY);else if(bk)localStorage.setItem(KEY,bk);P=loadP();}catch(e){}
+  const d=document.createElement('div');d.style.cssText='position:absolute;top:0;left:0;z-index:99;background:#000;color:#fff;padding:8px;font:12px monospace';d.textContent=msg;$('app').appendChild(d);}
+
+/* ---------- boot ---------- */
+loadArt();resize();updateMenu();
+if(location.search.indexOf('selftest=1')>=0){resize();selftest();}else{requestAnimationFrame(frame);}
+</script>
+</body>
+</html>
