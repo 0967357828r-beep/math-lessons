@@ -211,7 +211,7 @@
     '<h1>' + Game.esc(task.title) + '</h1>' +
     '<p class="task">' + Game.esc(task.text) + '</p>' +
     (task.img
-      ? '<div class="video-box img-box"><img id="taskImg" alt=""><button type="button" class="btn ghost" id="playCond" style="margin:12px auto 0;max-width:300px;display:flex">🔊 Послухати умову</button></div>'
+      ? '<div class="video-box img-box"><img id="taskImg" alt=""><button type="button" class="btn ghost" id="playCond" style="margin:12px auto 0;max-width:300px;display:flex">🔊 Послухати умову</button><audio id="condAudio" preload="auto" playsinline></audio></div>'
       : '<div class="video-box"><video id="video" controls playsinline preload="metadata"></video></div>') +
     '<div class="steps" id="dots"></div>' +
     '<div class="quiz" id="stage"></div>' +
@@ -221,27 +221,95 @@
       '<a class="btn next" id="next" href="index.html" style="display:none">Далі →</a>' +
       '<a class="btn ghost" href="index.html">До карти</a>' +
     '</div>' +
-    '<div class="ansbox" id="ansbox"><ol id="stepsList"></ol><audio id="ansAudio" preload="none"></audio>' +
+    '<div class="ansbox" id="ansbox"><ol id="stepsList"></ol><audio id="ansAudio" preload="auto" playsinline></audio>' +
     '<div class="muted" style="font-size:12px;font-weight:800">🔊 Розв\'язок озвучений</div></div>';
 
   if (task.img) {
     document.getElementById("taskImg").src = task.img;
     var playCond = document.getElementById("playCond");
+    var condEl = document.getElementById("condAudio");
+    var COND_LABEL = "🔊 Послухати умову", COND_STOP = "⏹ Зупинити";
+    function condLabel(t) { if (playCond) { playCond.textContent = t; } }
+    function speakCond() {
+      /* страховка: mp3 не запустився → український голос телефона → підказка текстом */
+      if ("speechSynthesis" in window) {
+        ukVoice(function (voice) {
+          if (!voice) { Game.toast("Звук не запустився — перечитай умову"); return; }
+          try {
+            window.speechSynthesis.cancel();
+            var u = new SpeechSynthesisUtterance(task.text);
+            u.voice = voice; u.lang = voice.lang; u.rate = 0.9;
+            window.speechSynthesis.speak(u);
+          } catch (e) { Game.toast("Звук не запустився — перечитай умову"); }
+        });
+      } else { Game.toast("Звук не запустився — перечитай умову"); }
+    }
+    function condReload() {
+      if (!condEl) { return; }
+      condEl.muted = false;
+      condEl.src = task.condAudio;
+      try { condEl.load(); } catch (e) {}
+    }
+    function condPlay(retry) {
+      if (!condEl) { speakCond(); return; }
+      if (!condEl.getAttribute("src") || condEl.error) { condReload(); }
+      condEl.muted = false;
+      try { if (condEl.readyState > 0) { condEl.currentTime = 0; } } catch (e) {}
+      var pr = null;
+      try { pr = condEl.play(); } catch (e) { pr = null; }
+      if (pr && pr.then) {
+        pr.then(function () { condLabel(COND_STOP); }, function () {
+          if (retry) { condReload(); condPlay(false); }
+          else { condLabel(COND_LABEL); speakCond(); }
+        });
+      } else if (pr) {
+        condLabel(COND_STOP);
+      } else if (retry) {
+        condReload(); condPlay(false);
+      } else {
+        condLabel(COND_LABEL); speakCond();
+      }
+    }
+    if (condEl) {
+      condReload();                     /* mp3 тягнеться одразу — тап грає без затримки */
+      condEl.addEventListener("playing", function () { condLabel(COND_STOP); });
+      condEl.addEventListener("ended", function () { condLabel(COND_LABEL); });
+      condEl.addEventListener("pause", function () { condLabel(COND_LABEL); });
+      condEl.addEventListener("error", function () { condLabel(COND_LABEL); });
+      /* перший дотик до сторінки «розморожує» медіа-елемент (iOS/Android) — беззвучно;
+         тап по самій кнопці не чіпаємо: він одразу запускає справжній звук */
+      var warmed = false, condUserPlay = false;
+      function warmCond(ev) {
+        if (warmed || !condEl) { return; }
+        var tg = ev && ev.target;
+        if (tg && playCond && (tg === playCond || (playCond.contains && playCond.contains(tg)))) { return; }
+        warmed = true;
+        try {
+          condEl.muted = true;
+          var w = condEl.play();
+          if (w && w.then) {
+            w.then(function () {
+              if (condEl.muted && !condUserPlay) { try { condEl.pause(); condEl.currentTime = 0; } catch (e) {} condEl.muted = false; }
+            }, function () { condEl.muted = false; });
+          } else if (condEl.muted && !condUserPlay) {
+            try { condEl.pause(); condEl.currentTime = 0; } catch (e) {}
+            condEl.muted = false;
+          }
+        } catch (e) { try { condEl.muted = false; } catch (e2) {} }
+      }
+      document.addEventListener("touchstart", warmCond, { once: true, passive: true });
+      document.addEventListener("mousedown", warmCond, { once: true });
+    }
     if (playCond) {
       playCond.addEventListener("click", function () {
-        var el = document.getElementById("condAudio");
-        if (!el) {
-          el = document.createElement("audio");
-          el.id = "condAudio";
-          el.preload = "auto";
-          document.body.appendChild(el);
+        if (condEl && !condEl.paused && !condEl.ended && !condEl.muted) {   /* повторний тап — стоп */
+          condUserPlay = false;
+          try { condEl.pause(); } catch (e) {}
+          condLabel(COND_LABEL);
+          return;
         }
-        el.src = task.condAudio;
-        try {
-          el.currentTime = 0;
-          var pr = el.play();
-          if (pr && pr.catch) { pr.catch(function () { Game.toast("Аудіо недоступне"); }); }
-        } catch (e) { Game.toast("Аудіо недоступне"); }
+        condUserPlay = true;
+        condPlay(true);
       });
     }
   } else {
@@ -401,8 +469,22 @@
   function playAnswerAudio() {
     try {
       var aa = document.getElementById("ansAudio");
-      aa.currentTime = 0;
-      var ap = aa.play(); if (ap && ap.catch) { ap.catch(function () {}); }
+      if (!aa) { return; }
+      if (aa.error) { aa.src = task.audio; try { aa.load(); } catch (e) {} }
+      try { if (aa.readyState > 0) { aa.currentTime = 0; } } catch (e) {}
+      var ap = aa.play();
+      if (ap && ap.catch) {
+        ap.catch(function () {
+          /* телефон міг не дати автозапуск — пробуємо ще раз після підвантаження */
+          setTimeout(function () {
+            try {
+              if (aa.readyState > 0) { aa.currentTime = 0; }
+              var p2 = aa.play();
+              if (p2 && p2.catch) { p2.catch(function () {}); }
+            } catch (e) {}
+          }, 350);
+        });
+      }
     } catch (e) {}
   }
   function revealAnswer(play) {
@@ -1235,7 +1317,10 @@
     if (!box.classList.contains("show")) {
       box.classList.add("show");
       this.textContent = "🙈 Сховати розв'язок";
-      try { a.currentTime = 0; var pr = a.play(); if (pr && pr.catch) { pr.catch(function () {}); } } catch (e) {}
+      try {
+        if (a.readyState > 0) { a.currentTime = 0; }
+        var pr = a.play(); if (pr && pr.catch) { pr.catch(function () {}); }
+      } catch (e) {}
     } else {
       box.classList.remove("show");
       this.textContent = "💡 Показати розв'язок";
