@@ -63,6 +63,7 @@ h2{font-weight:900;font-size:clamp(24px,5vw,34px);color:var(--gold)}
   
     <button class="btn mute" id="bMute1">🔊</button>
     <h1>Дракоша і скарби</h1>
+    <p style="margin:2px 0 0;color:#cbb898;font-weight:700;font-size:13px">Кожна гра — 20 💎 з Тімолінго</p>
     <div class="hero-art" id="menuArt">🐲</div>
     <button class="btn big" id="bPlay">▶ Грати</button>
     <button class="btn gold" id="bAch">🏆 Досягнення 0/12</button>
@@ -106,6 +107,13 @@ function sanitizeP(raw){
 }
 function loadP(){try{return sanitizeP(JSON.parse(localStorage.getItem(KEY)));}catch(e){return sanitizeP(null);}}
 function saveP(p){try{localStorage.setItem(KEY,JSON.stringify(p));}catch(e){}}
+
+/* ---------- Тімолінго: плата за гру ---------- */
+var TG_KEY='mathgame_v1', PLAY_COST=20;
+function tgLoad(){try{var g=JSON.parse(localStorage.getItem(TG_KEY));return g&&typeof g==='object'?g:null;}catch(e){return null;}}
+function tgGems(){var g=tgLoad();var n=g&&Number.isFinite(g.gems)?Math.floor(g.gems):0;return Math.max(0,n);}
+function tgPay(n){var g=tgLoad();if(!g)return false;var cur=Number.isFinite(g.gems)?Math.max(0,Math.floor(g.gems)):0;if(cur<n)return false;g.gems=cur-n;try{localStorage.setItem(TG_KEY,JSON.stringify(g));}catch(e){return false;}return true;}
+function tryPlay(){var have=tgGems();if(have<PLAY_COST){toast('Треба '+PLAY_COST+' 💎 — у тебе '+have+' 💎. Заробляй кристали в уроках Тімолінго!',4500);updateMenu();return false;}if(!tgPay(PLAY_COST)){toast('Не вдалося списати кристали — спробуй ще',3500);return false;}audioInit();updateMenu();newGame();return true;}
 
 /* ---------- audio ---------- */
 let AC=null;
@@ -215,9 +223,9 @@ function draw(){ctx.clearRect(0,0,W,H);let sx=0,sy=0;if(G.shakeT>0){sx=(Math.ran
 /* ---------- HUD / screens ---------- */
 function renderHUD(){$('hHearts').textContent='❤️'.repeat(Math.max(0,G.hearts))+'🖤'.repeat(Math.max(0,5-G.hearts));$('hScore').textContent=G.score;$('hRound').textContent='Раунд '+G.round;$('hBar').style.width=Math.min(100,G.score/target(G.round)*100)+'%';const c=$('hCombo');c.textContent=G.combo>=8?'×2 Комбо '+G.combo:'Комбо '+G.combo;c.classList.toggle('hot',G.combo>=8);const m=$('hMag');m.classList.toggle('on',G.magnetT>0);if(G.magnetT>0)m.textContent='⭐ '+G.magnetT.toFixed(1)+'с';}
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$('hud').classList.toggle('on',id==='scr-game');$('pauseOv').classList.remove('on');G.scr=id;const el=$(id);if(el)el.classList.add('on');if(id==='scr-menu')updateMenu();}
-function updateMenu(){if(ART.dragon){const m=$('menuArt');if(m.firstChild!==ART.dragon){m.textContent='';ART.dragon.style.width='88%';ART.dragon.style.height='88%';ART.dragon.style.objectFit='contain';m.appendChild(ART.dragon);}}$('bAch').textContent='🏆 Досягнення '+ACH.filter(a=>P.ach[a.id]).length+'/12';$('menuStats').innerHTML='Кращий раунд: <b>'+P.bestRound+'</b><br>Найкращі очки: <b>'+P.bestScore+'</b><br>Всього кристалів: <b>'+P.totalGems+' 💎</b>';$('bMute1').textContent=P.muted?'🔇':'🔊';}
+function updateMenu(){if(ART.dragon){const m=$('menuArt');if(m.firstChild!==ART.dragon){m.textContent='';ART.dragon.style.width='88%';ART.dragon.style.height='88%';ART.dragon.style.objectFit='contain';m.appendChild(ART.dragon);}}$('bAch').textContent='🏆 Досягнення '+ACH.filter(a=>P.ach[a.id]).length+'/12';$('menuStats').innerHTML='Кращий раунд: <b>'+P.bestRound+'</b><br>Найкращі очки: <b>'+P.bestScore+'</b><br>Зловлено кристалів: <b>'+P.totalGems+' 💎</b><br>Кристали Тімолінго: <b id="mGems">'+tgGems()+' 💎</b>';var canPay=tgGems()>=PLAY_COST;$('bPlay').textContent='▶ Грати · '+PLAY_COST+' 💎';$('bPlay').style.opacity=canPay?'1':'.5';$('bAgain').textContent='🔁 Ще раз · '+PLAY_COST+' 💎';$('bMute1').textContent=P.muted?'🔇':'🔊';}
 function renderAch(){$('achGrid').innerHTML=ACH.map(a=>{const u=P.ach[a.id];return'<div class="card'+(u?'':' locked')+'"><div class="ic">'+(u?a.icon:'🔒')+'</div><div><div class="nm">'+a.name+'</div><div class="ds">'+a.desc+'</div></div></div>';}).join('');}
-let tq=[];function toast(txt){const d=document.createElement('div');d.className='toast';d.textContent=txt;$('toasts').appendChild(d);requestAnimationFrame(()=>d.classList.add('show'));setTimeout(()=>{d.classList.remove('show');setTimeout(()=>d.remove(),300);},2200);}
+let tq=[];function toast(txt,ms){const d=document.createElement('div');d.className='toast';d.textContent=txt;$('toasts').appendChild(d);requestAnimationFrame(()=>d.classList.add('show'));setTimeout(()=>{d.classList.remove('show');setTimeout(()=>d.remove(),300);},ms||2200);}
 
 /* ---------- input ---------- */
 const keys={left:false,right:false};
@@ -227,11 +235,11 @@ cv.addEventListener('pointermove',e=>{if(G.scr==='scr-game')pointer(e);});
 window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')keys.left=true;if(e.key==='ArrowRight')keys.right=true;});
 window.addEventListener('keyup',e=>{if(e.key==='ArrowLeft')keys.left=false;if(e.key==='ArrowRight')keys.right=false;});
 
-$('bPlay').onclick=()=>{audioInit();newGame();};
+$('bPlay').onclick=()=>{tryPlay();};
 $('bAch').onclick=()=>{renderAch();show('scr-ach');};
 $('bBack').onclick=()=>show('scr-menu');
 $('bNext').onclick=()=>startRound(G.round+1);
-$('bAgain').onclick=()=>{checkAch({brave:true});newGame();};
+$('bAgain').onclick=()=>{if(tryPlay())checkAch({brave:true});};
 $('bHome').onclick=()=>show('scr-menu');
 $('bPause').onclick=()=>{G.paused=true;$('pauseOv').classList.add('on');};
 $('bResume').onclick=()=>{G.paused=false;$('pauseOv').classList.remove('on');last=performance.now();};
