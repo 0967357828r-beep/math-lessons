@@ -774,16 +774,14 @@
       if (a < 11 || a > 99 || b < 2 || b > 99) { return null; }
       var aOnes = a % 10, aTens = Math.floor(a / 10) % 10;
       var bOnes = b % 10, bTens = b >= 10 ? Math.floor(b / 10) % 10 : null;
-      var p00 = aOnes * bOnes, c00 = Math.floor(p00 / 10);
       var steps = [];
-      steps.push({ label: aOnes + "×" + bOnes + " =", val: p00, shift: 0 });
+      steps.push({ label: aOnes + "×" + bOnes + " =", val: aOnes * bOnes, shift: 0 });
       if (bTens !== null) {
-        var p01 = aOnes * bTens, c01 = Math.floor(p01 / 10);
-        steps.push({ label: aOnes + "×" + bTens + " =", val: p01, shift: 1 });
-        steps.push({ label: aTens + "×" + bOnes + (c00 ? " + " + c00 : "") + " =", val: aTens * bOnes + c00, shift: 1 });
-        steps.push({ label: aTens + "×" + bTens + (c01 ? " + " + c01 : "") + " =", val: aTens * bTens + c01, shift: 2 });
+        steps.push({ label: aOnes + "×" + bTens + " =", val: aOnes * bTens, shift: 1 });
+        steps.push({ label: aTens + "×" + bOnes + " =", val: aTens * bOnes, shift: 1 });
+        steps.push({ label: aTens + "×" + bTens + " =", val: aTens * bTens, shift: 2 });
       } else {
-        steps.push({ label: aTens + "×" + bOnes + (c00 ? " + " + c00 : "") + " =", val: aTens * bOnes + c00, shift: 1 });
+        steps.push({ label: aTens + "×" + bOnes + " =", val: aTens * bOnes, shift: 1 });
       }
       var required = 0;
       steps.forEach(function (st) { required = Math.max(required, st.shift + String(st.val).length); });
@@ -803,7 +801,7 @@
       for (var fi = cells.length - 1; fi >= finalStart; fi--) { entryOrder.push(fi); }
       return { kind: "mul", op: "·", a: a, b: b, width: width, lead: width - wr,
         steps: steps, cells: cells, entryOrder: entryOrder, finalStart: finalStart,
-        finalCount: wr, hasCarry: c00 > 0 || (bTens !== null && c01 > 0) };
+        finalCount: wr, hasCarry: false };
     }
     return null;
   }
@@ -973,11 +971,7 @@
       return false;
     }
     if (isMul) {
-      var mulHint = "Пиши кожен добуток повністю, зліва направо. Після кроків — фінальна відповідь з одиниць справа.";
-      if (spec.hasCarry) {
-        mulHint = "Якщо добуток 10 або більше, у кроці з десятками додай перенос. Фінальну відповідь заповни з одиниць справа.";
-      }
-      setHint(mulHint);
+      setHint("Помнож цифри в кожному кроці й запиши добуток повністю, зліва направо. Після кроків — фінальна відповідь з одиниць справа.");
     } else {
       var baseHint = "Починай з одиниць (справа). Цифру пиши в клітинку під рискою; ✓ перевірить весь стовпчик.";
       if (spec.op === "+" && colHasCarry(spec.a, spec.b)) {
