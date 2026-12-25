@@ -33,6 +33,7 @@
   .colcell.ok { border-color:#58cc02; color:#3f8000; background:#f0fff4; }
   .colcell.bad { border-color:#ff4b4b; color:#ea2b2b; background:#fff5f5; }
   .colrow-line { height:4px; min-height:4px; background:#fff2e0; border-radius:2px; box-shadow:0 1px 4px rgba(0,0,0,.7); }
+  .coldivbar { width:0; border-left:4px solid #fff2e0; border-radius:2px; margin:0 3px; box-shadow:0 1px 4px rgba(0,0,0,.55); }
   .colstep-label { font-size:12px; font-weight:800; color:#8a7a68; text-align:center; min-height:16px; }
   .colhint { font-size:14px; font-weight:800; color:#8a7a68; text-align:center; min-height:20px; }
   @media (max-width: 430px) { .colcell { width:38px; height:44px; font-size:21px; } .colcell.carry { width:38px; } }
@@ -331,11 +332,31 @@
     }
     return out;
   }
+  /* «Ділення стовпчиком»: приклади з банку, які справді розв'язуються куточком —
+     одноцифровий дільник, багатоцифрова частка (табличне ділення лишається іншим режимам). */
+  function divQuestions() {
+    var pool = [];
+    bank.div.forEach(function (q) {
+      var sp = colSpec(q.q, q.a);
+      if (!sp || sp.kind !== "div") { return; }
+      if (sp.b > 9 || sp.q < 10) { return; }
+      pool.push(q);
+    });
+    shuffle(pool);
+    var out = [], seen = {};
+    for (var i = 0; i < pool.length && out.length < ROUND; i++) {
+      if (seen[pool[i].q]) { continue; }
+      seen[pool[i].q] = 1;
+      out.push({ type: "num", key: "div", q: pool[i].q, a: pool[i].a, gems: pool[i].gems });
+    }
+    return out;
+  }
   function pickQuestions(m) {
     var pool = [];
     var R = ROUND;   // усі режими — 15 завдань за раунд
     if (m === "x") { return xQuestions(); }
     if (m === "mul") { return twoDigitMulQuestions(); }
+    if (m === "div") { return divQuestions(); }
     if (m === "mix") {
       ["add", "sub", "mul", "div", "big", "chain", "paren", "times"].forEach(function (k) {
         bank[k].forEach(function (q) { pool.push({ type: "num", key: k, q: q.q, a: q.a, gems: q.gems }); });
@@ -734,12 +755,13 @@
   }
 
   /* ================= ПИСЬМОВИЙ РОЗВ'ЯЗОК СТОВПЧИКОМ =================
-     Додавання/віднімання — за Лишенком ч.2: одиниці під одиницями,
-     знак ліворуч від верхнього числа, риска під нижнім числом,
-     починаємо з одиниць, перенос — мала цифра над розрядом.
-     Множення двоцифрового на одноцифрове — ДИСТРИБУТИВНИЙ спосіб
-     книжки (24·3 = 20·3 + 4·3), а НЕ класичний стовпчик: у книжці
-     стовпчикового множення немає, є розклад на десятки й одиниці. */
+     Додавання/віднімання — одиниці під одиницями, знак ліворуч від
+     другого числа, риска під ним, починаємо з одиниць.
+     Множення — покроково: кожен розрядний добуток окремим рядком
+     з підписом, зсув за розрядом, риска, фінальний добуток.
+     Ділення — куточком, як у школі: ділене ліворуч, за рискою дільник,
+     під ним частка; під діленим — добуток кроку, риска, віднімання,
+     знесена цифра; кожен крок — одна дія ділення. */
   var colCtl = null, colTriedOnce = false;
   function parseBin(q) {
     var m = String(q || "").trim().match(/^(\d+)\s*([+\-−·*:÷])\s*(\d+)\s*(?:=.*)?$/);
@@ -749,6 +771,22 @@
     if (op === "×" || op === "*") { op = "·"; }
     if (op === "÷") { op = ":"; }
     return { a: a, op: op, b: b };
+  }
+  /* Кроки ділення куточком: кожен крок — одна дія ділення
+     (неповне ділене : дільник = цифра частки, добуток, остача). */
+  function colDivSteps(a, b) {
+    var ds = String(a).split(""), rem = 0, started = false, out = [];
+    for (var i = 0; i < ds.length; i++) {
+      var cur = rem * 10 + parseInt(ds[i], 10);
+      if (!started && cur < b) { rem = cur; continue; }
+      started = true;
+      var qd = Math.floor(cur / b);
+      if (qd > 9) { return null; }
+      var prod = qd * b;
+      rem = cur - prod;
+      out.push({ i: i, cur: cur, qd: qd, prod: prod, rem: rem });
+    }
+    return started ? out : null;
   }
   function colSpec(q, ans) {
     var p = parseBin(q);
@@ -803,6 +841,62 @@
         steps: steps, cells: cells, entryOrder: entryOrder, finalStart: finalStart,
         finalCount: wr, hasCarry: false };
     }
+    if (op === ":") {
+      /* Ділення куточком. Ділене — верхній рядок; за вертикальною рискою
+         дільник, під ним у тому ж рядку, що й перший добуток, — частка.
+         Далі кроки: добуток під неповним діленим, риска, знесене наступне
+         неповне ділене; остання риска — остача. Кожна цифра розв'язку —
+         клітинка; порядок вводу (entryOrder) — по одній дії ділення:
+         цифра частки → добуток → знесене число → наступна частка ... */
+      if (b < 2 || a % b !== 0) { return null; }
+      var q = a / b;
+      if (q < 1 || String(q) !== String(ans)) { return null; }
+      var stepsD = colDivSteps(a, b);
+      if (!stepsD || !stepsD.length) { return null; }
+      var qs = String(q), K = stepsD.length;
+      if (qs.length !== K) { return null; }
+      if (stepsD[K - 1].rem !== 0) { return null; }
+      var dsD = String(a).split(""), n = dsD.length;
+      var wb = String(b).length, wq = qs.length, rw = Math.max(wb, wq);
+      var dCells = [], dLines = [], byQ = [], byProd = [], byBring = [], remCells = null, k, j;
+      function dCell(grp, step, row, col, digit, label) {
+        dCells.push({ grp: grp, step: step, row: row, col: col, ans: digit, label: label });
+        return dCells.length - 1;
+      }
+      function dDig(numStr, grp, step, row, endCol, label) {
+        var ss = String(numStr), L = ss.length, arr = [], start = endCol - L + 1;
+        for (var x = 0; x < L; x++) {
+          arr.push(dCell(grp, step, row, start + x, parseInt(ss[x], 10), label + " " + (x + 1)));
+        }
+        return { idx: arr, start: start, len: L };
+      }
+      /* рядок 3: добуток першого кроку (під числом) і всі цифри частки (за рискою);
+         рядок 2 — горизонтальна риска куточка під дільником (від вертикалі вправо) */
+      byProd[0] = dDig(stepsD[0].prod, "prod", 0, 3, stepsD[0].i, "добуток");
+      for (k = 0; k < K; k++) {
+        byQ.push(dCell("q", k, 3, n + 1 + k, parseInt(qs[k], 10), "цифра частки " + (k + 1)));
+      }
+      /* наступні кроки: знесене неповне ділене, добуток, риска */
+      for (k = 1; k < K; k++) {
+        byBring[k] = dDig(stepsD[k].cur, "bring", k, 3 * k + 2, stepsD[k].i, "знесене число");
+        byProd[k] = dDig(stepsD[k].prod, "prod", k, 3 * k + 3, stepsD[k].i, "добуток");
+      }
+      remCells = dDig(stepsD[K - 1].rem, "rem", K - 1, 3 * K + 2, stepsD[K - 1].i, "остача");
+      for (k = 0; k < K; k++) {
+        dLines.push({ row: 3 * k + 4, from: byProd[k].start, to: stepsD[k].i });
+      }
+      var dOrder = [];
+      for (k = 0; k < K; k++) {
+        dOrder.push(byQ[k]);
+        dOrder = dOrder.concat(byProd[k].idx);
+        if (k < K - 1) { dOrder = dOrder.concat(byBring[k + 1].idx); }
+        else { dOrder = dOrder.concat(remCells.idx); }
+      }
+      return { kind: "div", op: ":", a: a, b: b, q: q, width: n, rightW: rw,
+        dividend: dsD, divisor: String(b).split(""), steps: stepsD,
+        cells: dCells, lines: dLines, entryOrder: dOrder, finalCount: remCells.len,
+        firstIncomplete: stepsD[0].i + 1, hasZeroQuotient: qs.indexOf("0") > -1 };
+    }
     return null;
   }
   function colMulHTML(spec) {
@@ -848,8 +942,32 @@
     html += '</div><div class="colhint" id="colHint"></div></div>';
     return html;
   }
+  function colDivHTML(spec) {
+    var n = spec.width, rw = spec.rightW, total = n + 1 + rw;
+    var html = '<div class="colwrap"><div class="colgrid" style="grid-template-columns:repeat(' + total + ',auto)">';
+    var i;
+    for (i = 0; i < n; i++) {
+      html += '<div class="colcell fixed" style="grid-row:1;grid-column:' + (i + 1) + '">' + spec.dividend[i] + '</div>';
+    }
+    html += '<div class="coldivbar" style="grid-row:1 / ' + (3 * spec.steps.length + 3) + ';grid-column:' + (n + 1) + '"></div>';
+    for (i = 0; i < spec.divisor.length; i++) {
+      html += '<div class="colcell fixed" style="grid-row:1;grid-column:' + (n + 2 + i) + '">' + spec.divisor[i] + '</div>';
+    }
+    html += '<div class="colrow-line" style="grid-row:2;grid-column:' + (n + 2) + ' / ' + (total + 1) + '"></div>';
+    spec.cells.forEach(function (c, idx) {
+      html += '<input class="colcell ans-cell" data-c="' + idx + '" data-grp="' + c.grp + '" data-step="' + c.step +
+        '" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="' + esc(c.label) +
+        '" style="grid-row:' + c.row + ';grid-column:' + (c.col + 1) + '">';
+    });
+    spec.lines.forEach(function (ln) {
+      html += '<div class="colrow-line" style="grid-row:' + ln.row + ';grid-column:' + (ln.from + 1) + ' / ' + (ln.to + 2) + '"></div>';
+    });
+    html += '</div><div class="colhint" id="colHint"></div></div>';
+    return html;
+  }
   function colHTML(spec) {
     if (spec.kind === "mul") { return colMulHTML(spec); }
+    if (spec.kind === "div") { return colDivHTML(spec); }
     var html = '<div class="colwrap"><div class="colgrid" style="grid-template-columns:repeat(' + (spec.width + 1) + ',auto)">';
     var i, c;
     html += '<div class="colcell sign fixed"></div>';
@@ -872,10 +990,28 @@
     html += '</div><div class="colhint" id="colHint"></div></div>';
     return html;
   }
+  function colDivHint(spec) {
+    var t;
+    if (spec.steps.length === 1) {
+      t = "Ділення куточком: поділи ділене на дільник — цифру частки запиши під дільником, добуток — під діленим, під рискою — остачу.";
+    } else {
+      t = "Діли куточком по одній дії: поділи неповне ділене на дільник — цифру частки пиши справа під дільником; потім добуток — під числом, відніми й знеси наступну цифру.";
+    }
+    if (spec.firstIncomplete > 1) {
+      t += " Перша цифра діленого менша за дільник — перше неповне ділене утворюють кілька перших цифр.";
+    }
+    if (spec.hasZeroQuotient) {
+      t += " Якщо після знесення цифри число менше за дільник — у частці пиши 0.";
+    }
+    return t;
+  }
   function colWire(root, spec, getA) {
     var hint = root.querySelector("#colHint");
     var cells = Array.prototype.slice.call(root.querySelectorAll(".ans-cell"));
     var isMul = spec.kind === "mul";
+    var isDiv = spec.kind === "div";
+    /* порядок вводу: mul і div — явний entryOrder (крок за кроком); add/sub — справа наліво (з одиниць) */
+    var order = spec.entryOrder ? spec.entryOrder.slice() : cells.map(function (c, i) { return i; }).reverse();
     cells.forEach(function (inp) {
       inp.addEventListener("click", function () { inp.focus(); });
     });
@@ -892,70 +1028,46 @@
         if (!good) { ok = false; }
       });
       if (empty) { return { empty: true, ok: false }; }
-      var got;
-      if (isMul) {
-        got = cells.slice(spec.finalStart, spec.finalStart + spec.finalCount).map(function (c) { return c.value.trim(); }).join("");
-      } else {
-        got = cells.map(function (c) { return c.value.trim(); }).join("");
+      if (!isDiv) {
+        var got;
+        if (isMul) {
+          got = cells.slice(spec.finalStart, spec.finalStart + spec.finalCount).map(function (c) { return c.value.trim(); }).join("");
+        } else {
+          got = cells.map(function (c) { return c.value.trim(); }).join("");
+        }
+        ok = ok && (String(getA()) === got);
       }
-      ok = ok && (String(getA()) === got);
       return { empty: false, ok: ok };
     }
     function focusFirstEmpty() {
-      if (isMul) {
-        for (var k = 0; k < spec.entryOrder.length; k++) {
-          var idx = spec.entryOrder[k];
-          if (!cells[idx].value.trim()) { cells[idx].focus(); return; }
-        }
-        if (cells.length) { cells[spec.entryOrder[0]].focus(); }
-        return;
+      for (var k = 0; k < order.length; k++) {
+        if (!cells[order[k]].value.trim()) { cells[order[k]].focus(); return; }
       }
-      /* одиниці першими: перша порожня клітинка — справа */
-      for (var i = cells.length - 1; i >= 0; i--) {
-        if (!cells[i].value.trim()) { cells[i].focus(); return; }
-      }
-      if (cells.length) { cells[cells.length - 1].focus(); }
+      if (order.length) { cells[order[0]].focus(); }
     }
     function typeDigit(d) {
       var ae = document.activeElement;
       var target = (ae && ae.classList && ae.classList.contains("ans-cell")) ? ae : null;
       if (!target) {
-        if (isMul) {
-          for (var k = 0; k < spec.entryOrder.length; k++) {
-            var idx = spec.entryOrder[k];
-            if (!cells[idx].value.trim()) { target = cells[idx]; break; }
-          }
-        } else {
-          for (var i = cells.length - 1; i >= 0; i--) { if (!cells[i].value.trim()) { target = cells[i]; break; } }
+        for (var k = 0; k < order.length; k++) {
+          if (!cells[order[k]].value.trim()) { target = cells[order[k]]; break; }
         }
       }
       if (!target) { return; }
       target.value = d;
       target.classList.remove("bad");
-      if (isMul) {
-        var pos = spec.entryOrder.indexOf(cells.indexOf(target));
-        if (pos >= 0 && pos < spec.entryOrder.length - 1) { cells[spec.entryOrder[pos + 1]].focus(); }
-        return;
-      }
-      var idx2 = cells.indexOf(target);
-      if (idx2 > 0 && target.value.trim() !== "") { cells[idx2 - 1].focus(); }
+      var pos = order.indexOf(cells.indexOf(target));
+      if (pos >= 0 && pos < order.length - 1) { cells[order[pos + 1]].focus(); }
     }
     function backspace() {
       var ae = document.activeElement;
       var target = (ae && ae.classList && ae.classList.contains("ans-cell")) ? ae : null;
       if (!target) { return; }
       if (target.value.trim() !== "") { target.value = ""; target.classList.remove("ok", "bad"); return; }
-      if (isMul) {
-        var pos = spec.entryOrder.indexOf(cells.indexOf(target));
-        if (pos > 0) {
-          var prev = cells[spec.entryOrder[pos - 1]];
-          prev.focus(); prev.value = ""; prev.classList.remove("ok", "bad");
-        }
-        return;
-      }
-      var idx = cells.indexOf(target);
-      if (idx < cells.length - 1) {
-        cells[idx + 1].focus(); cells[idx + 1].value = ""; cells[idx + 1].classList.remove("ok", "bad");
+      var pos = order.indexOf(cells.indexOf(target));
+      if (pos > 0) {
+        var prev = cells[order[pos - 1]];
+        prev.focus(); prev.value = ""; prev.classList.remove("ok", "bad");
       }
     }
     function colHasCarry(a, b) {
@@ -972,6 +1084,8 @@
     }
     if (isMul) {
       setHint("Помнож цифри в кожному кроці й запиши добуток повністю, зліва направо. Після кроків — фінальна відповідь з одиниць справа.");
+    } else if (isDiv) {
+      setHint(colDivHint(spec));
     } else {
       var baseHint = "Починай з одиниць (справа). Цифру пиши в клітинку під рискою; ✓ перевірить весь стовпчик.";
       if (spec.op === "+" && colHasCarry(spec.a, spec.b)) {
@@ -982,17 +1096,8 @@
       setHint(baseHint);
     }
     function focusFirstWrong() {
-      if (isMul) {
-        for (var k = 0; k < spec.entryOrder.length; k++) {
-          var idx = spec.entryOrder[k];
-          if (cells[idx].classList.contains("bad")) { cells[idx].focus(); return; }
-        }
-        focusFirstEmpty();
-        return;
-      }
-      var order = cells.slice().reverse();
-      for (var i = 0; i < order.length; i++) {
-        if (order[i].classList.contains("bad")) { order[i].focus(); return; }
+      for (var k = 0; k < order.length; k++) {
+        if (cells[order[k]].classList.contains("bad")) { cells[order[k]].focus(); return; }
       }
       focusFirstEmpty();
     }
@@ -1008,10 +1113,12 @@
   }
   function colApplies(cur, m) {
     if (!cur || cur.type !== "num" || m === "x" || m === "cmp") { return false; }
-    if ((m !== "add" && m !== "sub" && m !== "mul")) { return false; }
+    if (m !== "add" && m !== "sub" && m !== "mul" && m !== "div") { return false; }
     if (m === "mul" && !cur.colMul) { return false; }
     var spec = colSpec(cur.q, cur.a);
-    return !!spec;
+    if (!spec) { return false; }
+    if (m === "div" && spec.kind !== "div") { return false; }
+    return true;
   }
 
   /* ---------- Клітинки проміжних результатів (усі багато-дійові режими) ---------- */
@@ -1113,7 +1220,7 @@
       host.innerHTML = '<div class="train-card">' +
         '<div class="round-bar"><i id="roundBar" style="width:' + Math.round(idx / Math.max(1, queue.length) * 100) + '%"></i></div>' +
         '<div class="muted" style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:1px">' +
-        (cspec.kind === "mul" ? 'Множення стовпчиком' : 'Письмово стовпчиком') + ' · ' + (idx + 1) + ' з ' + queue.length + '</div>' +
+        (cspec.kind === "mul" ? 'Множення стовпчиком' : cspec.kind === "div" ? 'Ділення стовпчиком' : 'Письмово стовпчиком') + ' · ' + (idx + 1) + ' з ' + queue.length + '</div>' +
         colHTML(cspec) +
         '<div style="display:none"><div class="answer" id="answer">&nbsp;</div></div>' +
         '<div class="keypad" id="keypad">' +
