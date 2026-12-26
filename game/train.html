@@ -114,6 +114,11 @@
          background:rgba(255,255,255,.10); color:#fff2e0; font-size:16px; font-weight:900; cursor:pointer; }
   .dhvideo { display:block; width:100%; aspect-ratio:4/3; border-radius:16px; background:#0d0a08;
              border:2px solid var(--woodline,#6a4c38); margin:0 0 10px; }
+  .dhchap-row { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin:0 0 10px; }
+  .dhchap { border:2px solid var(--woodline,#6a4c38); background:rgba(255,255,255,.05); color:#e9d9c4;
+            border-radius:12px; padding:7px 9px; font-family:inherit; font-size:12px; font-weight:800;
+            cursor:pointer; min-height:36px; }
+  .dhchap.on { border-color:#ffd166; color:#2c1b09; background:#ffd166; }
   .dhsteps { text-align:left; margin:0 0 12px; padding:0 2px 0 22px; font-size:14px; font-weight:700; line-height:1.45; color:#e9d9c4; }
   .dhsteps li { margin:3px 0; }
   .dhsteps b { color:#ffd166; }
@@ -684,13 +689,17 @@
   }
 
   /* ---------- безкоштовна підказка «Ділення стовпчиком»: відео + правило ---------- */
+  /* мітки розділів у відео (сек) — з chapters.json рендера work_br/divhint */
+  var DIV_HINT_CHAPTERS = [0.3, 99.35, 152.85];
+  var DIV_HINT_CHAPTERS_NAMES = ["Основний · 856 : 4", "Випадок 1 · 132 : 6", "Випадок 2 · 428 : 4"];
   var DIV_HINT_STEPS = [
+    "<b>Назви:</b> ділене — число, яке ділимо; дільник — число, на яке ділимо; частка — результат ділення.",
     "<b>Куточок:</b> ділене — ліворуч, дільник — за рискою, частка — під дільником.",
     "<b>Ділимо:</b> знайди перше неповне ділене — найменше число з початку діленого, що ділиться на дільник.",
     "<b>Множимо:</b> цифру частки помнож на дільник — добуток запиши під неповним діленим.",
     "<b>Віднімаємо:</b> відніми добуток від неповного діленого — дістанеш остачу (нуль не пишемо).",
     "<b>Зносимо:</b> наступну цифру діленого й знову ділимо — доки не знесеш усі цифри.",
-    "<b>Особливі випадки:</b> перша цифра менша за дільник — беремо дві перші цифри; після знесення число менше за дільник — у частці пиши 0."
+    "<b>Особливі випадки:</b> перша цифра менша за дільник — беремо дві перші цифри (розділ «Випадок 1»); після знесення число менше за дільник — у частці пиши 0 (розділ «Випадок 2»)."
   ];
   function closeDivHint() {
     var m = document.getElementById("divHintModal");
@@ -712,9 +721,12 @@
         '<button type="button" class="dhx" id="divHintX" aria-label="Закрити">✕</button>' +
         '<div class="dhk">Безкоштовна підказка</div>' +
         '<h2>💡 Ділення стовпчиком</h2>' +
-        '<video id="divHintVid" class="dhvideo" controls playsinline preload="auto" poster="../hints/train_div_howto_poster.webp">' +
-          '<source src="../hints/train_div_howto.mp4" type="video/mp4">' +
+        '<video id="divHintVid" class="dhvideo" controls playsinline preload="auto" poster="../hints/train_div_howto_poster.webp?v=20261226b">' +
+          '<source src="../hints/train_div_howto.mp4?v=20261226b" type="video/mp4">' +
         '</video>' +
+        '<div class="dhchap-row" id="divHintChaps">' + DIV_HINT_CHAPTERS_NAMES.map(function (nm, ci) {
+          return '<button type="button" class="dhchap' + (ci === 0 ? " on" : "") + '" data-ch="' + ci + '">' + nm + '</button>';
+        }).join("") + '</div>' +
         '<ol class="dhsteps">' + DIV_HINT_STEPS.map(function (x) { return "<li>" + x + "</li>"; }).join("") + '</ol>' +
         '<div class="dhnote">Підказка безкоштовна: кристали 💎 не списуються, нагорода за відповідь не змінюється.</div>' +
         '<button type="button" class="btn modal-btn" id="divHintOk">Зрозуміло ✓</button>' +
@@ -724,6 +736,23 @@
     document.getElementById("divHintX").addEventListener("click", closeDivHint);
     document.getElementById("divHintOk").addEventListener("click", closeDivHint);
     var v = document.getElementById("divHintVid");
+    var chapBtns = Array.prototype.slice.call(m.querySelectorAll(".dhchap"));
+    function markChap() {
+      var ct = v.currentTime, ci = 0;
+      for (var j = 0; j < DIV_HINT_CHAPTERS.length; j++) {
+        if (ct >= DIV_HINT_CHAPTERS[j] - 0.05) { ci = j; }
+      }
+      chapBtns.forEach(function (bb, bi) { bb.classList.toggle("on", bi === ci); });
+    }
+    chapBtns.forEach(function (bb, bi) {
+      bb.addEventListener("click", function () {
+        try { v.currentTime = DIV_HINT_CHAPTERS[bi]; } catch (e) {}
+        var pp = v.play();
+        if (pp && pp.catch) { pp.catch(function () {}); }
+        markChap();
+      });
+    });
+    v.addEventListener("timeupdate", markChap);
     var pr = v.play();
     if (pr && pr.catch) { pr.catch(function () {}); }
   }
