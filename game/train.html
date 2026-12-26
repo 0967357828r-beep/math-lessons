@@ -743,7 +743,7 @@
       dh.innerHTML = "💡 Підказка · як ділити стовпчиком";
       dh.addEventListener("click", function () { openDivHint(); });
       row.appendChild(dh);
-      return;
+      /* далі — звичайний рядок допомоги (🎲 Варіанти за кристали), не return */
     }
     /* звукова підказка в тренуванні прибрана 21.11.2026 — Пан Роман; лишається тільки 🎲 Варіанти */
     if (cur.type === "cmp" || colApplies(cur, mode)) { row.style.display = "none"; return; }
