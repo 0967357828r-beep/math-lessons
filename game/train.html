@@ -114,6 +114,7 @@
          background:rgba(255,255,255,.10); color:#fff2e0; font-size:16px; font-weight:900; cursor:pointer; }
   .dhvideo { display:block; width:100%; aspect-ratio:4/3; border-radius:16px; background:#0d0a08;
              border:2px solid var(--woodline,#6a4c38); margin:0 0 10px; }
+  .dhsub { font-size:12.5px; font-weight:800; color:#d9b47a; margin:-4px 0 8px; line-height:1.3; }
   .dhchap-row { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin:0 0 10px; }
   .dhchap { border:2px solid var(--woodline,#6a4c38); background:rgba(255,255,255,.05); color:#e9d9c4;
             border-radius:12px; padding:7px 9px; font-family:inherit; font-size:12px; font-weight:800;
@@ -689,9 +690,26 @@
   }
 
   /* ---------- безкоштовна підказка «Ділення стовпчиком»: відео + правило ---------- */
-  /* мітки розділів у відео (сек) — з chapters.json рендера work_br/divhint */
-  var DIV_HINT_CHAPTERS = [0.3, 99.35, 152.85];
-  var DIV_HINT_CHAPTERS_NAMES = ["Основний · 856 : 4", "Випадок 1 · 132 : 6", "Випадок 2 · 428 : 4"];
+  /* три окремі відео-розбори (work_br/divhint/render_v2.py --scene): 0 — основний 856:4, 1 — випадок 1 (132:6), 2 — випадок 2 (428:4) */
+  var DIV_HINT_VIDEOS = [
+    { name: "Основний · 856 : 4", src: "../hints/train_div_main.mp4?v=20261226c", poster: "../hints/train_div_main_poster.webp?v=20261226c" },
+    { name: "Випадок 1 · 132 : 6", src: "../hints/train_div_case1.mp4?v=20261226c", poster: "../hints/train_div_case1_poster.webp?v=20261226c" },
+    { name: "Випадок 2 · 428 : 4", src: "../hints/train_div_case2.mp4?v=20261226c", poster: "../hints/train_div_case2_poster.webp?v=20261226c" }
+  ];
+  /* Яка підказка пасує до поточного прикладу: 0 — звичайний, 1 — перша цифра менша за дільник,
+     2 — після знесення число менше за дільник (нуль у частці). Якщо обидва — показуємо «Випадок 1»
+     (з нього починається розв'язання), а в примітці підказуємо глянути ще й «Випадок 2». */
+  function divHintKind(cur) {
+    if (!cur || cur.type !== "num") { return { kind: 0, both: false }; }
+    var sp = colSpec(cur.q, cur.a);
+    if (!sp || sp.kind !== "div") { return { kind: 0, both: false }; }
+    var longFirst = sp.firstIncomplete > 1;
+    var zeroQ = !!sp.hasZeroQuotient;
+    if (longFirst && zeroQ) { return { kind: 1, both: true }; }
+    if (longFirst) { return { kind: 1, both: false }; }
+    if (zeroQ) { return { kind: 2, both: false }; }
+    return { kind: 0, both: false };
+  }
   var DIV_HINT_STEPS = [
     "<b>Назви:</b> ділене — число, яке ділимо; дільник — число, на яке ділимо; частка — результат ділення.",
     "<b>Куточок:</b> ділене — ліворуч, дільник — за рискою, частка — під дільником.",
@@ -708,11 +726,25 @@
     if (v) { try { v.pause(); } catch (e) {} }
     if (m.parentNode) { m.parentNode.removeChild(m); }
   }
-  function openDivHint() {
+  function openDivHint(cur) {
     if (document.getElementById("divHintModal")) { return; }
     /* знімаємо фокус із клітинки — інакше системна клавіатура та цифри підуть у поле під модалкою */
     var ae = document.activeElement;
     if (ae && ae.blur) { try { ae.blur(); } catch (e) {} }
+    var info = divHintKind(cur);
+    var kind = info.kind;
+    var pb = parseBin(cur && cur.q);
+    var exLabel = pb ? (pb.a + " : " + pb.b) : "";
+    var sub;
+    if (kind === 1) {
+      sub = "Твій приклад " + exLabel + (info.both ? " — перша цифра менша за дільник, і буде нуль у частці" : " — перша цифра менша за дільник");
+    } else if (kind === 2) {
+      sub = "Твій приклад " + exLabel + " — після знесення число менше за дільник";
+    } else {
+      sub = "Твій приклад " + exLabel + " — звичайний випадок";
+    }
+    var note = "Підказка безкоштовна: кристали 💎 не списуються, нагорода за відповідь не змінюється." +
+      (info.both ? " У твоєму прикладі є обидва випадки: подивись «Випадок 1», а потім «Випадок 2»." : "");
     var m = document.createElement("div");
     m.className = "modal";
     m.id = "divHintModal";
@@ -721,14 +753,13 @@
         '<button type="button" class="dhx" id="divHintX" aria-label="Закрити">✕</button>' +
         '<div class="dhk">Безкоштовна підказка</div>' +
         '<h2>💡 Ділення стовпчиком</h2>' +
-        '<video id="divHintVid" class="dhvideo" controls playsinline preload="auto" poster="../hints/train_div_howto_poster.webp?v=20261226b">' +
-          '<source src="../hints/train_div_howto.mp4?v=20261226b" type="video/mp4">' +
-        '</video>' +
-        '<div class="dhchap-row" id="divHintChaps">' + DIV_HINT_CHAPTERS_NAMES.map(function (nm, ci) {
-          return '<button type="button" class="dhchap' + (ci === 0 ? " on" : "") + '" data-ch="' + ci + '">' + nm + '</button>';
+        '<div class="dhsub" id="divHintSub">' + esc(sub) + '</div>' +
+        '<video id="divHintVid" class="dhvideo" controls playsinline preload="auto" src="' + DIV_HINT_VIDEOS[kind].src + '" poster="' + DIV_HINT_VIDEOS[kind].poster + '"></video>' +
+        '<div class="dhchap-row" id="divHintChaps">' + DIV_HINT_VIDEOS.map(function (vd, vi) {
+          return '<button type="button" class="dhchap' + (vi === kind ? " on" : "") + '" data-ch="' + vi + '">' + vd.name + '</button>';
         }).join("") + '</div>' +
         '<ol class="dhsteps">' + DIV_HINT_STEPS.map(function (x) { return "<li>" + x + "</li>"; }).join("") + '</ol>' +
-        '<div class="dhnote">Підказка безкоштовна: кристали 💎 не списуються, нагорода за відповідь не змінюється.</div>' +
+        '<div class="dhnote" id="divHintNote">' + esc(note) + '</div>' +
         '<button type="button" class="btn modal-btn" id="divHintOk">Зрозуміло ✓</button>' +
       '</div>';
     document.body.appendChild(m);
@@ -737,24 +768,28 @@
     document.getElementById("divHintOk").addEventListener("click", closeDivHint);
     var v = document.getElementById("divHintVid");
     var chapBtns = Array.prototype.slice.call(m.querySelectorAll(".dhchap"));
-    function markChap() {
-      var ct = v.currentTime, ci = 0;
-      for (var j = 0; j < DIV_HINT_CHAPTERS.length; j++) {
-        if (ct >= DIV_HINT_CHAPTERS[j] - 0.05) { ci = j; }
+    var curKind = kind;
+    function playNow() {
+      var pp = v.play();
+      if (pp && pp.catch) { pp.catch(function () {}); }
+    }
+    function selectKind(i) {
+      var same = i === curKind;
+      curKind = i;
+      chapBtns.forEach(function (bb, bi) { bb.classList.toggle("on", bi === i); });
+      if (same) {
+        try { v.currentTime = 0; } catch (e) {}
+      } else {
+        v.setAttribute("poster", DIV_HINT_VIDEOS[i].poster);
+        v.setAttribute("src", DIV_HINT_VIDEOS[i].src);
+        try { v.load(); } catch (e) {}
       }
-      chapBtns.forEach(function (bb, bi) { bb.classList.toggle("on", bi === ci); });
+      playNow();
     }
     chapBtns.forEach(function (bb, bi) {
-      bb.addEventListener("click", function () {
-        try { v.currentTime = DIV_HINT_CHAPTERS[bi]; } catch (e) {}
-        var pp = v.play();
-        if (pp && pp.catch) { pp.catch(function () {}); }
-        markChap();
-      });
+      bb.addEventListener("click", function () { selectKind(bi); });
     });
-    v.addEventListener("timeupdate", markChap);
-    var pr = v.play();
-    if (pr && pr.catch) { pr.catch(function () {}); }
+    playNow();
   }
 
   function buildAssist(cur) {
@@ -770,7 +805,7 @@
       dh.className = "btn ghost divhint-btn";
       dh.id = "divHintBtn2";
       dh.innerHTML = "💡 Підказка · як ділити стовпчиком";
-      dh.addEventListener("click", function () { openDivHint(); });
+      dh.addEventListener("click", function () { openDivHint(cur); });
       row.appendChild(dh);
       /* далі — звичайний рядок допомоги (🎲 Варіанти за кристали), не return */
     }
@@ -1339,7 +1374,7 @@
         '</div>';
       colCtl = colWire(host, cspec, function () { return cur.a; });
       var dhb = host.querySelector("#divHintBtn");
-      if (dhb) { dhb.addEventListener("click", function () { openDivHint(); }); }
+      if (dhb) { dhb.addEventListener("click", function () { openDivHint(cur); }); }
       /* фокус одразу на одиницях — дитина пише з одиниць без зайвого тапу */
       colCtl.focusFirstEmpty();
       Array.prototype.forEach.call(host.querySelectorAll(".key"), function (k) {
